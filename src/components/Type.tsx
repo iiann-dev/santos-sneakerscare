@@ -78,6 +78,10 @@ export const Sticker: React.FC<{
   const local = frame - at;
   const p = spring({ frame: local, fps, config: SPRING.sticker });
   const s = interpolate(p, [0, 1], [0.86, 1]);
+  // a sticker that has not slapped in yet must NOT be on screen: spring() returns 0 for
+  // negative frames, which is a visible 0.86 scale - the bug that put every sticker up
+  // before the voice said the line
+  const visible = local >= 0;
   return (
     <div
       style={{
@@ -94,6 +98,7 @@ export const Sticker: React.FC<{
         padding,
         borderRadius: 8,
         transformOrigin: "left center",
+        opacity: visible ? 1 : 0,
       }}
     >
       {children}
@@ -165,6 +170,7 @@ export const PriceCounter: React.FC<{
 }> = ({ at, end, x = 540, y = 660, colour = INK }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const local = frame - at;
   const value = Math.round(
     interpolate(frame, [at, end], [0, 30000], {
       extrapolateLeft: "clamp",
@@ -185,6 +191,7 @@ export const PriceCounter: React.FC<{
         transform: `scale(${s}) translateX(${shake}px)`,
         fontFamily: FONT_STACK.display,
         color: colour,
+        opacity: local >= 0 ? 1 : 0,
       }}
     >
       <span style={{ fontSize: TYPE.priceRp, verticalAlign: "28px" }}>Rp</span>

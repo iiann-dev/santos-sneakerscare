@@ -41,10 +41,14 @@ export const ShoePhoto: React.FC<{
   state: "dirty" | "clean";
   tone: "dark" | "light";
   place: Placement;
+  /** frame the photo slams in; before it, the photo is not on screen at all */
+  at?: number;
   style?: React.CSSProperties;
-}> = ({ state, tone, place, style }) => {
+}> = ({ state, tone, place, at, style }) => {
+  const frame = useCurrentFrame();
   const file = shoeFile(state, tone);
   const h = (SHOE_H / SHOE_W) * place.width;
+  const visible = at === undefined || frame >= at;
   return (
     <Img
       src={staticFile(file)}
@@ -55,6 +59,7 @@ export const ShoePhoto: React.FC<{
         width: place.width,
         height: h,
         transform: `rotate(${place.rotate ?? 0}deg) scale(${place.scale ?? 1})`,
+        opacity: visible ? 1 : 0,
         ...style,
       }}
     />

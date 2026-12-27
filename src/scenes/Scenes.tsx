@@ -52,12 +52,18 @@ export const B1Hook: React.FC<{ hook?: "A" | "B" | "C" }> = ({ hook = "A" }) => 
   return (
     <World tone="dark">
       <div style={{ transform: `translateY(${y}px) translateX(${shake}px)` }}>
-        <ShoePhoto state="dirty" tone="dark" place={{ x: 100, y: 620, width: 880 }} />
+        <ShoePhoto state="dirty" tone="dark" place={{ x: 70, y: 560, width: 940 }} />
       </div>
       <Dust local={frame} at={land} />
-      {/* headline on the beat: 0.30 s and 1.00 s */}
-      <Headline lines={copy.lines} at={[9, 30]} x={100} y={300} width={880} />
-      <Sticker x={330} y={160} rotate={-4} size={TYPE.handwritten} font="hand" at={54}>
+      {/* words land 1-2 frames BEFORE the voice says them */}
+      <Headline
+        lines={copy.lines}
+        at={[cue("B1", "line1"), cue("B1", "line2")]}
+        x={100}
+        y={300}
+        width={880}
+      />
+      <Sticker x={330} y={160} rotate={-4} size={TYPE.handwritten} font="hand" at={cue("B1", "wajar")}>
         Wajar.
       </Sticker>
       <Cap tone="dark">{copy.vo}</Cap>
@@ -116,7 +122,12 @@ export const B3Turn: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const logoAt = cue("B3", "logo");
-  const pop = spring({ frame: frame - logoAt, fps, config: SPRING.logo });
+  // the logo crashes in from oversize (3.5x) and settles: arrival decelerates, never grows
+  const pop = spring({
+    frame: frame - logoAt,
+    fps,
+    config: { damping: 14, stiffness: 90, mass: 1.2 },
+  });
   const sil = frame >= cue("B3", "silhouette");
   return (
     <World tone="dark" specks={false}>
@@ -134,7 +145,7 @@ export const B3Turn: React.FC = () => {
           left: 540 - 260,
           top: 560,
           width: 520,
-          transform: `scale(${interpolate(pop, [0, 1], [0.6, 1])}) rotate(${interpolate(pop, [0, 1], [-6, 0])}deg)`,
+          transform: `scale(${interpolate(pop, [0, 1], [3.5, 1])}) rotate(${interpolate(pop, [0, 1], [-8, 0])}deg)`,
           transformOrigin: "center center",
         }}
       >
@@ -249,22 +260,27 @@ export const B5Result: React.FC = () => {
         y={230}
         width={880}
       />
-      <Sticker x={110} y={560} rotate={-4} size={46} at={cue("B5", "before") + 2}>
+      <Sticker x={110} y={610} rotate={-4} size={46} at={cue("B5", "before") + 2}>
         SEBELUM
       </Sticker>
       <div style={{ transform: `scale(${at(cue("B5", "before"))})`, transformOrigin: "left top" }}>
-        <ShoePhoto state="dirty" tone="light" place={{ x: 70, y: 650, width: 430 }} />
+        <ShoePhoto
+          state="dirty"
+          tone="light"
+          place={{ x: 70, y: 700, width: 560 }}
+          at={cue("B5", "before")}
+        />
       </div>
-      <Sticker x={580} y={560} rotate={3} size={46} at={cue("B5", "sticker")}>
+      <Sticker x={600} y={610} rotate={3} size={46} at={cue("B5", "after") + 2}>
         SESUDAH
       </Sticker>
-      <div
-        style={{
-          transform: `scale(${at(cue("B5", "sticker"))})`,
-          transformOrigin: "left top",
-        }}
-      >
-        <ShoePhoto state="clean" tone="light" place={{ x: 560, y: 650, width: 430 }} />
+      <div style={{ transform: `scale(${at(cue("B5", "after"))})`, transformOrigin: "left top" }}>
+        <ShoePhoto
+          state="clean"
+          tone="light"
+          place={{ x: 500, y: 700, width: 560 }}
+          at={cue("B5", "after")}
+        />
       </div>
       {/* no "real photo" annotation on screen: the photo is the proof, not a caption */}
       <Cap tone="light">Bersih lagi. Siap dipakai.</Cap>
@@ -313,6 +329,7 @@ export const B6Price: React.FC = () => {
           fontFamily: FONT_STACK.display,
           fontSize: 56,
           color: INK,
+          opacity: frame >= cue("B6", "udahBalik") ? 1 : 0,
         }}
       >
         Udah balik bersih.
@@ -376,17 +393,23 @@ export const B7Local: React.FC = () => {
           KEDIRI
         </div>
       </div>
-      <div
+      {/* a drawn shoe-pair riding the dotted route (was an unreadable black rectangle) */}
+      <svg
+        width={150}
+        height={86}
+        viewBox="0 0 150 86"
         style={{
           position: "absolute",
-          left: 200 + ride * 660 - 26,
-          top: 930 + Math.sin(ride * Math.PI) * -110,
-          width: 52,
-          height: 30,
-          borderRadius: 6,
-          backgroundColor: INK,
+          left: 200 + ride * 660 - 75,
+          top: 930 + Math.sin(ride * Math.PI) * -110 - 43,
         }}
-      />
+      >
+        <path
+          d="M8 60 C14 44 26 38 42 38 C52 28 62 22 74 24 C80 34 88 40 100 42 C116 44 132 48 140 60 Z"
+          fill={INK}
+        />
+        <rect x={0} y={60} width={148} height={11} rx={5} fill={INK} />
+      </svg>
       <Sticker x={230} y={1090} rotate={-3} size={50} at={cue("B7", "pin2")}>
         Orang sini, buat orang sini.
       </Sticker>
@@ -468,8 +491,8 @@ export const B8Cta: React.FC = () => {
         }}
       />
       <Pill y={860} glyph="WA" value="0895-3364-44449" at={cue("B8", "buttons")} />
-      <Pill y={1060} glyph="IG" value="@santos.sneakerscare" at={cue("B8", "buttons") + 4} />
-      <Sticker x={250} y={1270} rotate={-2} size={56} at={cue("B8", "buttons") + 8}>
+      <Pill y={1060} glyph="IG" value="@santos.sneakerscare" at={cue("B8", "secondPill")} />
+      <Sticker x={250} y={1270} rotate={-2} size={56} at={cue("B8", "sticker")}>
         Serahin ke Santos.
       </Sticker>
     </World>

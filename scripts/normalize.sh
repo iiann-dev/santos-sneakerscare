@@ -7,7 +7,7 @@ set -euo pipefail
 
 IN="${1:-out/santos-raw.mp4}"
 OUT="${2:-out/final.mp4}"
-TARGET="I=-14:TP=-1.5:LRA=11"
+TARGET="I=-14:TP=-2:LRA=11"
 
 if ! command -v ffmpeg >/dev/null 2>&1; then
   echo "FATAL: ffmpeg is not installed on this runner" >&2

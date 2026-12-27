@@ -12,7 +12,7 @@ import { slide } from "@remotion/transitions/slide";
 import { wipe } from "@remotion/transitions/wipe";
 import { fade } from "@remotion/transitions/fade";
 import { B1Hook, B2Pain, B3Turn, B4Money, B5Result, B6Price, B7Local, B8Cta } from "./scenes/Scenes";
-import { SFX, musicGain } from "./audio";
+import { SFX, SFX_SCALE, VO_GAIN, musicGain } from "./audio";
 import { SCENES } from "./timings";
 import "./fonts";
 
@@ -32,11 +32,11 @@ const Bed: React.FC = () => {
   const { fps } = useVideoConfig();
   return (
     <>
-      <Audio src={staticFile("audio/vo.mp3")} />
+      <Audio src={staticFile("audio/vo.mp3")} volume={VO_GAIN} />
       <MusicBed />
       {SFX.map((hit) => (
         <Sequence key={hit.file} from={Math.round(hit.t * fps)} durationInFrames={Math.round(3 * fps)}>
-          <Audio src={staticFile(`audio/sfx/${hit.file}`)} volume={hit.gain} />
+          <Audio src={staticFile(`audio/sfx/${hit.file}`)} volume={hit.gain * SFX_SCALE} />
         </Sequence>
       ))}
     </>
@@ -52,7 +52,9 @@ export const Ad30: React.FC<AdProps> = ({ hook }) => {
         </TransitionSeries.Sequence>
         <TransitionSeries.Transition
           presentation={slide({ direction: "from-bottom" })}
-          timing={linearTiming({ durationInFrames: trans("B2") })}
+          // the transition belongs to the scene that PRECEDES it: use that scene's
+          // transitionOutFrames, not the next scene's
+          timing={linearTiming({ durationInFrames: trans("B1") })}
         />
         <TransitionSeries.Sequence durationInFrames={len("B2")}>
           <B2Pain />
@@ -65,21 +67,21 @@ export const Ad30: React.FC<AdProps> = ({ hook }) => {
         </TransitionSeries.Sequence>
         <TransitionSeries.Transition
           presentation={wipe({ direction: "from-left" })}
-          timing={linearTiming({ durationInFrames: trans("B5") })}
+          timing={linearTiming({ durationInFrames: trans("B4") })}
         />
         <TransitionSeries.Sequence durationInFrames={len("B5")}>
           <B5Result />
         </TransitionSeries.Sequence>
         <TransitionSeries.Transition
           presentation={slide({ direction: "from-right" })}
-          timing={linearTiming({ durationInFrames: trans("B6") })}
+          timing={linearTiming({ durationInFrames: trans("B5") })}
         />
         <TransitionSeries.Sequence durationInFrames={len("B6")}>
           <B6Price />
         </TransitionSeries.Sequence>
         <TransitionSeries.Transition
           presentation={fade()}
-          timing={linearTiming({ durationInFrames: trans("B7") })}
+          timing={linearTiming({ durationInFrames: trans("B6") })}
         />
         <TransitionSeries.Sequence durationInFrames={len("B7")}>
           <B7Local />

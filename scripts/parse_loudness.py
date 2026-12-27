@@ -14,8 +14,8 @@ if i < 0:
     raise SystemExit("no JSON object found in loudnorm output")
 d = json.loads(raw[i:])
 print(
-    "loudnorm=I=-14:TP=-1.5:LRA=11"
+    "loudnorm=I=-14:TP=-2:LRA=11"
     f":measured_I={d['input_i']}:measured_TP={d['input_tp']}"
     f":measured_LRA={d['input_lra']}:measured_thresh={d['input_thresh']}"
-    f":offset={d['target_offset']}:linear=true"
+    f":offset={d['target_offset']}"
 )
