@@ -7,7 +7,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { Dust, Flash, HalftoneShadow, Logo, World } from "../components/World";
+import { Dust, Flash, Logo, World } from "../components/World";
 import { Caption, Headline, PriceCounter, Sticker, Underline } from "../components/Type";
 import {
   BrushReveal,
@@ -51,7 +51,6 @@ export const B1Hook: React.FC<{ hook?: "A" | "B" | "C" }> = ({ hook = "A" }) => 
 
   return (
     <World tone="dark">
-      <HalftoneShadow x={150} y={1120} w={820} h={380} />
       <div style={{ transform: `translateY(${y}px) translateX(${shake}px)` }}>
         <ShoePhoto state="dirty" tone="dark" place={{ x: 100, y: 620, width: 880 }} />
       </div>
@@ -199,12 +198,19 @@ export const B4Money: React.FC = () => {
   return (
     <World tone="dark">
       <Flash from={frame} duration={2} />
-      <HalftoneShadow x={90} y={900} w={900} h={480} />
+      {/* the baked tone PNG already carries the die-cut outline and its offset shadow;
+          a rectangular halftone block behind the shoe read as a grey box in the QA pass */}
       <div style={{ transform: `scale(${entry})`, transformOrigin: "center 62%" }}>
         <div style={{ transform: hit ? "scale(1.01, 0.985)" : "none" }}>
           <BrushReveal place={PLACE} tone="dark" starts={starts} frameOverride={f} />
         </div>
-        <Wash place={PLACE} foamAt={cue("B4", "foam")} rinseAt={cue("B4", "rinse")} frameOverride={f} />
+        <Wash
+          place={PLACE}
+          tone="dark"
+          foamAt={cue("B4", "foam")}
+          rinseAt={cue("B4", "rinse")}
+          frameOverride={f}
+        />
         <GrimeFlecks place={PLACE} starts={starts} />
         <GlintStar place={PLACE} at={cue("B4", "glint")} frameOverride={f} />
       </div>

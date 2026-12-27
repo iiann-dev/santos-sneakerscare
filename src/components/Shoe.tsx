@@ -206,10 +206,11 @@ export const GrimeFlecks: React.FC<{
 /** Foam coat, rinse sweep and drips: the wash itself. */
 export const Wash: React.FC<{
   place: Placement;
+  tone: "dark" | "light";
   foamAt: number;
   rinseAt: number;
   frameOverride?: number;
-}> = ({ place, foamAt, rinseAt, frameOverride }) => {
+}> = ({ place, tone, foamAt, rinseAt, frameOverride }) => {
   const frame = useCurrentFrame();
   const f = frameOverride ?? frame;
   const h = (SHOE_H / SHOE_W) * place.width;
@@ -233,6 +234,13 @@ export const Wash: React.FC<{
         height: h,
         transform: `rotate(${place.rotate ?? 0}deg) scale(${place.scale ?? 1})`,
         pointerEvents: "none",
+        // the wash only happens ON the shoe: clip both foam and rinse to the photo's alpha,
+        // otherwise the rinse reads as a rectangle sliding across the whole frame
+        maskImage: `url(${staticFile(shoeFile("clean", tone))})`,
+        maskSize: "100% 100%",
+        maskRepeat: "no-repeat",
+        WebkitMaskImage: `url(${staticFile(shoeFile("clean", tone))})`,
+        WebkitMaskSize: "100% 100%",
       }}
     >
       {/* foam: fine speckle plus a soft base, not a white blob */}
@@ -240,7 +248,9 @@ export const Wash: React.FC<{
         style={{
           position: "absolute",
           inset: 0,
-          opacity: foam * (1 - rinseP * 0.15),
+          // foam slides off as the rinse passes: without this the shoe stays veiled
+          // through the whole rinse and the reveal never lands
+          opacity: foam * (1 - rinseP),
           transformOrigin: "center top",
           transform: `scaleY(${0.15 + foam * 0.85})`,
           backgroundColor: "rgba(255,255,255,0.62)",
