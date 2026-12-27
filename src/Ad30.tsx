@@ -72,10 +72,6 @@ export const Ad30: React.FC<AdProps> = ({ hook }) => {
         <TransitionSeries.Sequence durationInFrames={len("B6")}>
           <B6Price />
         </TransitionSeries.Sequence>
-        <TransitionSeries.Transition
-          presentation={fade()}
-          timing={linearTiming({ durationInFrames: trans("B6") })}
-        />
         <TransitionSeries.Sequence durationInFrames={len("B7")}>
           <B7Local />
         </TransitionSeries.Sequence>

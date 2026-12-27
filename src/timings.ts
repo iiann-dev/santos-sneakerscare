@@ -165,15 +165,19 @@ export const SCENES: SceneDef[] = [
     id: "B6",
     start: B6,
     nominal: 110,
-    length: 114, // + 4, fade into B7
-    transitionOutFrames: 4,
+    length: 110,
+    // hard cut: a fade cannot be used between two full-text scenes, it double-exposes the
+    // price block over the local block
+    transitionOutFrames: 0,
     cues: {
       kicker: at(wordFrame("Mulai"), B6), // 21.02
       countStart: at(wordFrame("Mulai"), B6) + 1,
-      countEnd: at(wordFrame("aja"), B6) - 2, // 22.18
-      underline: at(wordFrame("aja"), B6), // 22.20
-      sticker: at(wordFrame("aja"), B6) + 2,
-      udahBalik: at(wordFrame("udah"), B6), // 23.02
+      // "aja" occurs twice ("serahin aja ke Santos" at 13.28, "rupiah aja" at 22.20):
+      // take the second occurrence, or the count range collapses to a negative number.
+      countEnd: at(wordFrame("aja", 2), B6) - 2, // 22.18
+      underline: at(wordFrame("aja", 2), B6), // 22.20
+      sticker: at(wordFrame("aja", 2), B6) + 2,
+      udahBalik: at(wordFrame("udah", 2), B6), // 23.02, the second "udah"
     },
   },
   {
@@ -220,3 +224,39 @@ export const ONSETS_SEC = {
   b8: 27.7,
   end: 30.7667,
 };
+
+/**
+ * Fail loudly instead of rendering a broken cue. A misspelled or wrongly-indexed word is
+ * clamped at 0 by `at()`, which silently collapses a range: that is how B6's price counter
+ * shipped an invalid [1, -2] interpolate range and killed the render.
+ */
+for (const scene of SCENES) {
+  if (scene.length !== scene.nominal + scene.transitionOutFrames) {
+    throw new Error(
+      `${scene.id}: length ${scene.length} != nominal ${scene.nominal} + transition ${scene.transitionOutFrames}`,
+    );
+  }
+  for (const [key, value] of Object.entries(scene.cues)) {
+    if (!Number.isFinite(value) || value < 0 || value >= scene.nominal + scene.transitionOutFrames) {
+      throw new Error(`${scene.id}.${key} = ${value} is outside its scene`);
+    }
+  }
+}
+
+const orderedCues: Array<[string, string, string]> = [
+  ["B1", "line1", "line2"],
+  ["B1", "line2", "wajar"],
+  ["B2", "slap1", "slap2"],
+  ["B2", "slap2", "slap3"],
+  ["B4", "stroke1", "stroke2"],
+  ["B4", "stroke5", "foam"],
+  ["B4", "foam", "rinse"],
+  ["B5", "before", "after"],
+  ["B6", "countStart", "countEnd"],
+];
+for (const [id, a, b] of orderedCues) {
+  const scene = SCENES.find((s) => s.id === id)!;
+  if (!(scene.cues[a] < scene.cues[b])) {
+    throw new Error(`${id}: ${a} (${scene.cues[a]}) must come before ${b} (${scene.cues[b]})`);
+  }
+}
