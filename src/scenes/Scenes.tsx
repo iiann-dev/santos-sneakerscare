@@ -19,7 +19,7 @@ import {
   useEntrySpring,
 } from "../components/Shoe";
 import { FONT_STACK, INK, PAPER, SPRING, TYPE, V2, V3, V4, V5 } from "../theme";
-import { SCENES, VO } from "../timings";
+import { SCENES } from "../timings";
 
 const cue = (id: string, key: string) => SCENES.find((s) => s.id === id)!.cues[key];
 
@@ -52,17 +52,29 @@ export const B1Hook: React.FC<{ hook?: "A" | "B" | "C" }> = ({ hook = "A" }) => 
   return (
     <World tone="dark">
       <div style={{ transform: `translateY(${y}px) translateX(${shake}px)` }}>
-        <ShoePhoto state="dirty" tone="dark" place={{ x: 70, y: 560, width: 940 }} />
+        <ShoePhoto state="dirty" tone="dark" place={{ x: 70, y: 700, width: 940 }} />
       </div>
       <Dust local={frame} at={land} />
-      {/* words land 1-2 frames BEFORE the voice says them */}
-      <Headline
-        lines={copy.lines}
-        at={[cue("B1", "line1"), cue("B1", "line2")]}
-        x={100}
-        y={300}
-        width={880}
-      />
+      {/* headline: 150 px so four lines fit, and it steps back when "Wajar." takes over */}
+      <div
+        style={{
+          opacity: interpolate(
+            frame,
+            [cue("B1", "wajar") + 6, cue("B1", "wajar") + 16],
+            [1, 0],
+            { extrapolateLeft: "clamp", extrapolateRight: "clamp" },
+          ),
+        }}
+      >
+        <Headline
+          lines={copy.lines}
+          at={[cue("B1", "line1"), cue("B1", "line2")]}
+          size={140}
+          x={100}
+          y={200}
+          width={880}
+        />
+      </div>
       <Sticker x={330} y={160} rotate={-4} size={TYPE.handwritten} font="hand" at={cue("B1", "wajar")}>
         Wajar.
       </Sticker>
@@ -96,7 +108,7 @@ export const B2Pain: React.FC = () => {
         }}
       >
         <div style={{ transform: `scale(${shrink})`, transformOrigin: "left top" }}>
-          <ShoePhoto state="dirty" tone="dark" place={{ x: 0, y: 0, width: 700 }} />
+          <ShoePhoto state="dirty" tone="dark" place={{ x: 0, y: 0, width: 900 }} />
         </div>
       </div>
       {PAIN.map((line, i) => (
@@ -195,9 +207,11 @@ const PLACE = { x: 70, y: 600, width: 940 };
 
 export const B4Money: React.FC = () => {
   const frame = useCurrentFrame();
-  // hit-stop: 4 frames of total freeze at 165
-  const f = frame < 165 ? frame : frame < 169 ? 165 : frame - 4;
-  const entry = useEntrySpring(frame, 1.3);
+  // hit-stop: 4 frames of total freeze, timed on the word (cue), not on a magic number
+  const stop = cue("B4", "hitstop");
+  const f = frame < stop ? frame : frame < stop + 4 ? stop : frame - 4;
+  const hit = f >= stop && f < stop + 4; // the 4-frame freeze, applied as a squash
+  const entry = useEntrySpring(frame, 1.3) * (hit ? 0.985 : 1);
   const starts = [
     cue("B4", "stroke1"),
     cue("B4", "stroke2"),
@@ -205,26 +219,29 @@ export const B4Money: React.FC = () => {
     cue("B4", "stroke4"),
     cue("B4", "stroke5"),
   ];
-  const hit = f >= 165 && f < 169;
   return (
     <World tone="dark">
       <Flash from={frame} duration={2} />
       {/* the baked tone PNG already carries the die-cut outline and its offset shadow;
-          a rectangular halftone block behind the shoe read as a grey box in the QA pass */}
-      <div style={{ transform: `scale(${entry})`, transformOrigin: "center 62%" }}>
-        <div style={{ transform: hit ? "scale(1.01, 0.985)" : "none" }}>
-          <BrushReveal place={PLACE} tone="dark" starts={starts} frameOverride={f} />
-        </div>
-        <Wash
-          place={PLACE}
-          tone="dark"
-          foamAt={cue("B4", "foam")}
-          rinseAt={cue("B4", "rinse")}
-          frameOverride={f}
-        />
-        <GrimeFlecks place={PLACE} starts={starts} />
-        <GlintStar place={PLACE} at={cue("B4", "glint")} frameOverride={f} />
-      </div>
+          a rectangular halftone block behind the shoe read as a grey box in the QA pass.
+          Scale goes into `place`, never into a wrapper: a wrapper around absolutely
+          positioned children has zero size, so its transform-origin lands on (0,0) of the
+          frame and the shoe slides down and out. */}
+      <BrushReveal
+        place={{ ...PLACE, scale: entry }}
+        tone="dark"
+        starts={starts}
+        frameOverride={f}
+      />
+      <Wash
+        place={{ ...PLACE, scale: entry }}
+        tone="dark"
+        foamAt={cue("B4", "foam")}
+        rinseAt={cue("B4", "rinse")}
+        frameOverride={f}
+      />
+      <GrimeFlecks place={PLACE} starts={starts} />
+      <GlintStar place={PLACE} at={cue("B4", "glint")} frameOverride={f} />
       <Sticker x={130} y={300} rotate={-3} size={58} at={cue("B4", "sticker")}>
         KOTORNYA HILANG.
       </Sticker>
@@ -232,6 +249,7 @@ export const B4Money: React.FC = () => {
       {/* the world flips to white from the toe */}
       <IrisReveal
         at={cue("B4", "iris")}
+        duration={22}
         cx={PLACE.x + PLACE.width * 0.82}
         cy={PLACE.y + 420}
         frameOverride={f}
@@ -263,25 +281,21 @@ export const B5Result: React.FC = () => {
       <Sticker x={110} y={610} rotate={-4} size={46} at={cue("B5", "before") + 2}>
         SEBELUM
       </Sticker>
-      <div style={{ transform: `scale(${at(cue("B5", "before"))})`, transformOrigin: "left top" }}>
-        <ShoePhoto
-          state="dirty"
-          tone="light"
-          place={{ x: 70, y: 700, width: 560 }}
-          at={cue("B5", "before")}
-        />
-      </div>
+      <ShoePhoto
+        state="dirty"
+        tone="light"
+        place={{ x: 70, y: 700, width: 560, scale: at(cue("B5", "before")) }}
+        at={cue("B5", "before")}
+      />
       <Sticker x={600} y={610} rotate={3} size={46} at={cue("B5", "after") + 2}>
         SESUDAH
       </Sticker>
-      <div style={{ transform: `scale(${at(cue("B5", "after"))})`, transformOrigin: "left top" }}>
-        <ShoePhoto
-          state="clean"
-          tone="light"
-          place={{ x: 500, y: 700, width: 560 }}
-          at={cue("B5", "after")}
-        />
-      </div>
+      <ShoePhoto
+        state="clean"
+        tone="light"
+        place={{ x: 500, y: 700, width: 560, scale: at(cue("B5", "after")) }}
+        at={cue("B5", "after")}
+      />
       {/* no "real photo" annotation on screen: the photo is the proof, not a caption */}
       <Cap tone="light">Bersih lagi. Siap dipakai.</Cap>
     </World>

@@ -50,32 +50,25 @@ export const Ad30: React.FC<AdProps> = ({ hook }) => {
         <TransitionSeries.Sequence durationInFrames={len("B1")}>
           <B1Hook hook={hook} />
         </TransitionSeries.Sequence>
-        <TransitionSeries.Transition
-          presentation={slide({ direction: "from-bottom" })}
-          // the transition belongs to the scene that PRECEDES it: use that scene's
-          // transitionOutFrames, not the next scene's
-          timing={linearTiming({ durationInFrames: trans("B1") })}
-        />
         <TransitionSeries.Sequence durationInFrames={len("B2")}>
           <B2Pain />
         </TransitionSeries.Sequence>
+        <TransitionSeries.Transition
+          presentation={slide({ direction: "from-bottom" })}
+          // the transition belongs to the scene that PRECEDES it: use that scene's
+          // transitionOutFrames, not the next scene's. A zero-frame transition is invalid,
+          // so hard cuts get no Transition entry at all.
+          timing={linearTiming({ durationInFrames: trans("B2") })}
+        />
         <TransitionSeries.Sequence durationInFrames={len("B3")}>
           <B3Turn />
         </TransitionSeries.Sequence>
         <TransitionSeries.Sequence durationInFrames={len("B4")}>
           <B4Money />
         </TransitionSeries.Sequence>
-        <TransitionSeries.Transition
-          presentation={wipe({ direction: "from-left" })}
-          timing={linearTiming({ durationInFrames: trans("B4") })}
-        />
         <TransitionSeries.Sequence durationInFrames={len("B5")}>
           <B5Result />
         </TransitionSeries.Sequence>
-        <TransitionSeries.Transition
-          presentation={slide({ direction: "from-right" })}
-          timing={linearTiming({ durationInFrames: trans("B5") })}
-        />
         <TransitionSeries.Sequence durationInFrames={len("B6")}>
           <B6Price />
         </TransitionSeries.Sequence>

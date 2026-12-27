@@ -23,6 +23,7 @@
     "remotion": "4.0.539"
   },
   "devDependencies": {
+    "@remotion/install-whisper-cpp": "^4.0.539",
     "@types/react": "19.1.8",
     "@types/react-dom": "19.1.6",
     "typescript": "5.9.2"

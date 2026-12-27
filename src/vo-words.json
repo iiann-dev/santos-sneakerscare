@@ -1,0 +1,254 @@
+{
+"source": "public/audio/vo.mp3",
+"provider": "groq",
+"model": "whisper-large-v3",
+"language": "Indonesian",
+"duration": 30.746,
+"words": [
+{
+"text": "Sepatu",
+"start": 0.1,
+"end": 1.32
+},
+{
+"text": "kotor,",
+"start": 1.32,
+"end": 2.74
+},
+{
+"text": "males",
+"start": 2.74,
+"end": 2.88
+},
+{
+"text": "nyuci?",
+"start": 2.88,
+"end": 3.92
+},
+{
+"text": "Wajar.",
+"start": 4.5,
+"end": 5.88
+},
+{
+"text": "Kerja",
+"start": 6.4,
+"end": 6.74
+},
+{
+"text": "sampai",
+"start": 6.74,
+"end": 7.04
+},
+{
+"text": "malam,",
+"start": 7.04,
+"end": 8.56
+},
+{
+"text": "kuliah",
+"start": 8.56,
+"end": 8.84
+},
+{
+"text": "numpuk.",
+"start": 8.84,
+"end": 10.02
+},
+{
+"text": "Sepatumu?",
+"start": 10.14,
+"end": 11.14
+},
+{
+"text": "Terlantar.",
+"start": 11.14,
+"end": 12.34
+},
+{
+"text": "Udah,",
+"start": 12.34,
+"end": 13.04
+},
+{
+"text": "serahin",
+"start": 13.04,
+"end": 13.28
+},
+{
+"text": "aja",
+"start": 13.28,
+"end": 13.52
+},
+{
+"text": "ke",
+"start": 13.52,
+"end": 13.64
+},
+{
+"text": "Santos.",
+"start": 13.64,
+"end": 14.5
+},
+{
+"text": "Kotornya",
+"start": 14.56,
+"end": 15
+},
+{
+"text": "ilang,",
+"start": 15,
+"end": 16.1
+},
+{
+"text": "kamu",
+"start": 16.1,
+"end": 16.54
+},
+{
+"text": "tinggal",
+"start": 16.54,
+"end": 17.12
+},
+{
+"text": "duduk",
+"start": 17.12,
+"end": 17.82
+},
+{
+"text": "manis.",
+"start": 17.82,
+"end": 18.82
+},
+{
+"text": "Bersih",
+"start": 18.82,
+"end": 19.04
+},
+{
+"text": "lagi,",
+"start": 19.04,
+"end": 19.9
+},
+{
+"text": "siap",
+"start": 19.9,
+"end": 20.16
+},
+{
+"text": "dipakai.",
+"start": 20.16,
+"end": 21
+},
+{
+"text": "Mulai",
+"start": 21.02,
+"end": 21.26
+},
+{
+"text": "30",
+"start": 21.26,
+"end": 21.64
+},
+{
+"text": "ribu",
+"start": 21.64,
+"end": 21.92
+},
+{
+"text": "rupiah",
+"start": 21.92,
+"end": 22.2
+},
+{
+"text": "aja,",
+"start": 22.2,
+"end": 23.02
+},
+{
+"text": "udah",
+"start": 23.02,
+"end": 23.26
+},
+{
+"text": "balik",
+"start": 23.26,
+"end": 23.54
+},
+{
+"text": "bersih.",
+"start": 23.54,
+"end": 24.66
+},
+{
+"text": "Orang",
+"start": 24.52,
+"end": 24.66
+},
+{
+"text": "blitar,",
+"start": 24.66,
+"end": 25.36
+},
+{
+"text": "orang",
+"start": 25.36,
+"end": 25.52
+},
+{
+"text": "kediri,",
+"start": 25.52,
+"end": 26.32
+},
+{
+"text": "sepatunya",
+"start": 26.32,
+"end": 26.66
+},
+{
+"text": "kami",
+"start": 26.66,
+"end": 27.02
+},
+{
+"text": "urus.",
+"start": 27.02,
+"end": 27.9
+},
+{
+"text": "Chat",
+"start": 27.7,
+"end": 27.92
+},
+{
+"text": "atau",
+"start": 27.92,
+"end": 28.16
+},
+{
+"text": "DM",
+"start": 28.16,
+"end": 28.36
+},
+{
+"text": "sekarang.",
+"start": 28.36,
+"end": 29.24
+},
+{
+"text": "Sepatumu",
+"start": 29.24,
+"end": 29.72
+},
+{
+"text": "udah",
+"start": 29.72,
+"end": 30.14
+},
+{
+"text": "nunggu.",
+"start": 30.14,
+"end": 30.54
+}
+]
+}

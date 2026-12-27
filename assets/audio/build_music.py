@@ -157,42 +157,50 @@ def main():
     drop = round(drop, 3)
     tail = round(tail, 3)
 
-    s1_end = 8.000
-    # Tail is end-aligned: the track's own ending lands on the ad's last frame,
-    # so the bed keeps playing under the closing VO line instead of stopping early.
-    tail_start = 38.500
-    tail_len = dur - tail_start
-    s2_len = OUT_S - s1_end - tail_len          # groove section, ad 8.000 -> 28.930
+    # Explicit map. The film was re-cut to the voice, so the bed's drop now has to land on
+    # the money shot at 14.500 s instead of 8.000 s, and the build section has to cover the
+    # gap. (ad_start, src_start, length)
+    MAP = [
+        (0.0, 0.0, 8.0),  # muffled intro over the hook
+        (8.0, 8.5, 6.5),  # the build, filter opening
+        (14.5, drop, 13.93),  # the drop lands exactly on the cut
+        (28.43, 38.0, 2.32),  # the track's own ending lands on the last frame
+    ]
+    segs = []
+    for ad_start, src_start, length in MAP:
+        s0 = int(round(src_start * SR))
+        s1 = s0 + int(round(length * SR))
+        while s1 > len(x):  # never run past the source
+            s1 -= 1
+        segs.append(x[s0:s1])
 
-    a = x[: int(s1_end * SR)]
-    drop_i = int(round(drop * SR))
-    b = x[drop_i: drop_i + int(round(s2_len * SR))]
-    tail_i = int(round(tail_start * SR))
-    c = x[tail_i: tail_i + int(round(tail_len * SR))]
+    total, joints = segs[0], []
+    for i, nxt in enumerate(segs[1:], start=1):
+        prev = total[-int(0.05 * SR):]
+        total, _ = xfade_join(total, nxt)
+        joints.append((MAP[i][0], prev, nxt))
 
-    seg1, j1 = xfade_join(a, b)
-    seg2, j2 = xfade_join(seg1, c)
-    total = np.vstack([seg2, np.zeros((int(OUT_S * SR) - len(seg2), 2))])
+    if len(total) < int(OUT_S * SR):
+        total = np.vstack([total, np.zeros((int(OUT_S * SR) - len(total), 2))])
+    total = total[: int(OUT_S * SR)]
 
     report = dict(
         source_duration=round(dur, 3),
-        detected_drop=drop, detected_final_hit=tail,
-        map=[dict(ad=f"0.000-{s1_end:.3f}", track=f"0.000-{s1_end:.3f}"),
-             dict(ad=f"{s1_end:.3f}-{s1_end + s2_len:.3f}",
-                  track=f"{drop:.3f}-{drop + s2_len:.3f}"),
-             dict(ad=f"{s1_end + s2_len:.3f}-{OUT_S:.3f}",
-                  track=f"{tail_start:.3f}-{dur:.3f}")],
+        detected_drop=drop,
+        detected_final_hit=tail,
+        map=[
+            dict(ad=f"{ad:.3f}-{ad + length:.3f}", track=f"{src:.3f}-{src + length:.3f}")
+            for ad, src, length in MAP
+        ],
         output_duration=round(len(total) / SR, 3),
-        joints=[], )
+        joints=[],
+    )
 
-    # joint diagnostics: rebuild without the crossfade to score the raw splice
-    for name, pre, post, at in (("ad 8.000", a, b, s1_end),
-                                (f"ad {s1_end + s2_len:.3f}", b, c, s1_end + s2_len)):
-        raw_click, raw_step = click_metric(pre[-int(0.05 * SR):], post[:int(0.05 * SR)],
-                                           np.vstack([pre[-int(0.05 * SR):], post[:int(0.05 * SR)]]))
+    for at, pre, post in joints:
+        raw_click, raw_step = click_metric(pre, post, np.vstack([pre, post]))
         report["joints"].append(dict(
-            at_seconds=at,
-            chroma_cosine=round(cos(chroma(pre[-int(0.5 * SR):]), chroma(post[:int(0.5 * SR)])), 3),
+            at_seconds=round(at, 3),
+            chroma_cosine=round(cos(chroma(pre), chroma(post)), 3),
             raw_step_over_local_median=round(raw_click, 2),
             raw_step_amplitude=round(raw_step, 5),
         ))

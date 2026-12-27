@@ -1,161 +1,222 @@
 /**
- * Timeline. 923 frames at 30 fps = 30.7667 s, audio master 30.750 s.
+ * Timeline, derived from the ACTUAL voice.
  *
- * 120 BPM: beat = 15 frames, bar = 60 frames. Scene boundaries sit on the beat grid AND on
- * the music (the conformed bed's drop is exactly on frame 240 = 8.000 s).
+ * src/vo-words.json holds the word-level timestamps of the delivered take (Whisper
+ * large-v3 via the Whisper API). Every cue below is the frame of a spoken word minus one
+ * frame, so the picture cannot drift from the read. It did drift when cues came from the
+ * storyboard: that take is read at about 1.2 words/s, roughly half the pace the storyboard
+ * assumed, so storyboard cues put the picture ahead of the voice by up to 6.3 s.
  *
- * Two hard-won rules live in this file:
- *
- * 1. SEQUENCE LENGTH = nominal scene length + the transition that FOLLOWS it.
- *    TransitionSeries overlaps adjacent scenes, so a scene placed after an N-frame
- *    transition starts N frames early. Without this padding the film drifted ahead of the
- *    voice (by frame 810 the picture led by 0.72 s, which reads as a race). Padding the
- *    outgoing transition restores the nominal starts 0 / 75 / 180 / 240 / 480 / 600 /
- *    720 / 810, and the total is still 923.
- *
- * 2. CUES COME FROM THE MEASURED VOICE, NOT FROM THE STORYBOARD.
- *    The onsets in the comments are real onsets of the delivered take (20 ms RMS blocks,
- *    -40 dB threshold, see VO_ACTIVITY). Every on-screen word lands 1-2 frames BEFORE it
- *    is heard.
+ * Sequence length = nominal scene length + the transition that FOLLOWS the scene.
+ * TransitionSeries overlaps adjacent scenes, so a scene after an N-frame transition starts
+ * N frames early; padding the outgoing transition keeps the nominal starts exact.
  */
+import words from "./vo-words.json";
+
 export const FPS = 30;
-export const TOTAL_FRAMES = 923;
-export const BEAT = 15; // frames per beat at 120 BPM
+export const TOTAL_FRAMES = 923; // 30.7667 s at 30 fps
+export const BEAT = 15; // 120 BPM
 export const BAR = 60;
+
+type Word = { text: string; start: number; end: number };
+const WORDS = words.words as Word[];
+export const VO_DURATION = words.duration;
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** Frame of a spoken word, `lead` frames before it is heard. Throws when it is absent. */
+export const wordFrame = (token: string, occurrence = 1, lead = 1): number => {
+  const want = norm(token);
+  let seen = 0;
+  for (const w of WORDS) {
+    if (norm(w.text) === want) {
+      seen += 1;
+      if (seen === occurrence) return Math.max(0, Math.round(w.start * FPS) - lead);
+    }
+  }
+  throw new Error(`vo-words: "${token}" not found (occurrence ${occurrence})`);
+};
+
+/** Frame at which a spoken word ends. */
+export const wordEnd = (token: string, occurrence = 1): number => {
+  const want = norm(token);
+  let seen = 0;
+  for (const w of WORDS) {
+    if (norm(w.text) === want) {
+      seen += 1;
+      if (seen === occurrence) return Math.round(w.end * FPS);
+    }
+  }
+  throw new Error(`vo-words: "${token}" end not found`);
+};
+
+/** Speech blocks (words merged across short gaps), in seconds. Drives the music ducking. */
+export const speechBlocks = (maxGapSec = 0.35): Array<[number, number]> => {
+  const out: Array<[number, number]> = [];
+  for (const w of WORDS) {
+    const last = out[out.length - 1];
+    if (last && w.start - last[1] <= maxGapSec) last[1] = w.end;
+    else out.push([w.start, w.end]);
+  }
+  return out.map(([a, b]) => [+a.toFixed(3), +b.toFixed(3)]);
+};
+
+export const VO_BLOCKS = speechBlocks();
 
 export type SceneDef = {
   id: string;
-  /** nominal start on the beat grid */
+  /** nominal start */
   start: number;
-  /** sequence length handed to TransitionSeries (nominal + the following transition) */
+  /** nominal length, before the outgoing transition padding */
+  nominal: number;
+  /** value handed to TransitionSeries: nominal + transitionOutFrames */
   length: number;
   transitionOutFrames: number;
-  /** scene-local frame for each cue */
   cues: Record<string, number>;
 };
+
+/** Local cue frame: global word frame minus the scene start, clamped at 0. */
+const at = (globalFrame: number, sceneStart: number) => Math.max(0, globalFrame - sceneStart);
+
+const B1 = 0; // 0.00 s
+const B2 = 180; // 6.00 s, on "Kerja"
+const B3 = 370; // 12.33 s, on "Udah"
+const B4 = 435; // 14.50 s, the drop and "Kotornya"
+const B5 = 567; // 18.90 s, white world, just before "Bersih"
+const B6 = 630; // 21.00 s, on "Mulai"
+const B7 = 740; // 24.67 s, on "Orang"
+const B8 = 831; // 27.70 s, on "Chat"
 
 export const SCENES: SceneDef[] = [
   {
     id: "B1",
-    start: 0,
-    length: 83, // 75 + 8 (slide into B2)
-    transitionOutFrames: 8,
-    // VO: "Sepatu kotor." 0.16 | "Males nyuci?" 0.86 | "Wajar." 1.46
-    cues: { line1: 4, line2: 24, wajar: 42, shoeLand: 9 },
+    start: B1,
+    nominal: 180,
+    length: 180,
+    transitionOutFrames: 0,
+    cues: {
+      shoeLand: 12,
+      line1: at(wordFrame("Sepatu"), B1), // 0.10
+      line2: at(wordFrame("males"), B1), // 2.74
+      wajar: at(wordFrame("Wajar"), B1), // 4.50
+    },
   },
   {
     id: "B2",
-    start: 75,
-    length: 105, // hard cut into B3
-    transitionOutFrames: 0,
-    // VO: "Kerja sampai malam." 2.64 | "Kuliah numpuk." 3.24 | "Sepatumu? Terlantar." 4.32
-    cues: { slap1: 4, slap2: 21, slap3: 54, sweep: 93 },
+    start: B2,
+    nominal: 190,
+    length: 196, // + 6, slide into B3
+    transitionOutFrames: 6,
+    cues: {
+      slap1: at(wordFrame("Kerja"), B2), // 6.40
+      slap2: at(wordFrame("kuliah"), B2), // 8.56
+      slap3: at(wordFrame("Sepatumu"), B2), // 10.14
+      sweep: 178, // clear the stickers just before the cut
+    },
   },
   {
     id: "B3",
-    start: 180,
-    length: 60,
+    start: B3,
+    nominal: 65,
+    length: 65,
     transitionOutFrames: 0,
-    // VO: "Udah, serahin aja ke Santos!" 5.84 - cut stays on the beat and on the riser
-    cues: { logo: 0, silhouette: 30, flash: 60 },
+    cues: {
+      logo: at(wordFrame("Udah"), B3), // 12.34
+      silhouette: at(wordFrame("aja"), B3), // 13.28
+      flash: 62,
+    },
   },
   {
     id: "B4",
-    start: 240,
-    length: 250, // 240 + 10 (wipe into B5)
-    transitionOutFrames: 10,
-    // VO: "Kotornya hilang." 12.30 -> local 129 | "Kamu tinggal duduk manis." 14.50 -> local 195
+    start: B4,
+    nominal: 132,
+    length: 132,
+    transitionOutFrames: 0,
     cues: {
       flash: 0,
-      entry: 15,
-      stroke1: 15,
-      stroke2: 30,
-      stroke3: 45,
-      stroke4: 60,
-      stroke5: 75,
-      foam: 93,
-      rinse: 120,
-      sticker: 126,
-      hitstop: 165,
-      glint: 169,
-      iris: 195,
+      entry: 2,
+      sticker: at(wordFrame("Kotornya"), B4), // 14.56
+      // five scrub strokes under "Kotornya ilang," (14.56 - 16.10)
+      stroke1: 5,
+      stroke2: 14,
+      stroke3: 23,
+      stroke4: 32,
+      stroke5: 41,
+      foam: 60, // 16.50, after the fifth stroke finishes (local 59)
+      rinse: 66, // 16.70
+      hitstop: 96, // 17.70, on "manis."
+      glint: 100, // 17.83
+      iris: 106, // 18.03 -> the white world lands just before "Bersih lagi" (18.82)
     },
   },
   {
     id: "B5",
-    start: 480,
-    length: 128, // 120 + 8 (slide into B6)
-    transitionOutFrames: 8,
-    // VO: "Bersih lagi!" 16.11 -> local 3 | "Siap dipakai." 16.80 -> local 24
-    cues: { headline: 2, before: 6, after: 24 },
+    start: B5,
+    nominal: 63,
+    length: 63,
+    transitionOutFrames: 0,
+    cues: {
+      headline: at(wordFrame("Bersih"), B5), // 18.82
+      before: at(wordFrame("Bersih"), B5) + 2, // 18.99
+      after: at(wordFrame("siap"), B5), // 19.90
+    },
   },
   {
     id: "B6",
-    start: 600,
-    length: 126, // 120 + 6 (fade into B7)
-    transitionOutFrames: 6,
-    // VO: "Mulai tiga puluh ribu rupiah aja." 19.84 - he is already talking when it opens
-    cues: { kicker: 0, countStart: 2, countEnd: 24, underline: 26, udahBalik: 34, sticker: 66 },
+    start: B6,
+    nominal: 110,
+    length: 114, // + 4, fade into B7
+    transitionOutFrames: 4,
+    cues: {
+      kicker: at(wordFrame("Mulai"), B6), // 21.02
+      countStart: at(wordFrame("Mulai"), B6) + 1,
+      countEnd: at(wordFrame("aja"), B6) - 2, // 22.18
+      underline: at(wordFrame("aja"), B6), // 22.20
+      sticker: at(wordFrame("aja"), B6) + 2,
+      udahBalik: at(wordFrame("udah"), B6), // 23.02
+    },
   },
   {
     id: "B7",
-    start: 720,
-    length: 90,
+    start: B7,
+    nominal: 91,
+    length: 91,
     transitionOutFrames: 0,
-    // VO: "Orang Blitar, orang Kediri, sepatunya kami urus." 24.44 -> local 13
-    cues: { headline: 2, pin1: 12, route: 14, routeEnd: 42, pin2: 26, sticker: 58 },
+    cues: {
+      headline: at(wordFrame("Orang"), B7), // 24.52
+      pin1: at(wordFrame("Orang"), B7),
+      route: at(wordFrame("Orang"), B7) + 4,
+      routeEnd: at(wordFrame("Orang"), B7) + 44,
+      pin2: at(wordFrame("kediri"), B7), // 25.52
+      sticker: at(wordFrame("sepatunya"), B7), // 26.32
+    },
   },
   {
     id: "B8",
-    start: 810,
-    length: 113,
+    start: B8,
+    nominal: 92,
+    length: 92,
     transitionOutFrames: 0,
-    // VO: "Chat atau DM sekarang." 27.72 -> local 22 | "Sepatumu udah nunggu." 29.14 -> local 64
-    cues: { logo: 4, buttons: 20, secondPill: 24, sticker: 32, pulse: 44, staticFrom: 48 },
+    cues: {
+      logo: at(wordFrame("Chat"), B8), // 27.70
+      buttons: at(wordFrame("Chat"), B8) + 2, // 27.78
+      secondPill: at(wordFrame("atau"), B8), // 27.92
+      sticker: at(wordFrame("Sepatumu", 2), B8), // 29.24
+      pulse: at(wordFrame("Sepatumu", 2), B8) + 8,
+      staticFrom: at(wordFrame("Sepatumu", 2), B8) + 24,
+    },
   },
 ];
 
-/** Scene boundaries in seconds, for docs and QA cross-checks. */
+/** Nominal scene boundaries in seconds, for docs and QA cross-checks. */
 export const ONSETS_SEC = {
   b1: 0,
-  b2: 2.5,
-  b3: 6,
-  b4: 8,
-  b5: 16,
-  b6: 20,
-  b7: 24,
-  b8: 27,
+  b2: 6.0,
+  b3: 12.333,
+  b4: 14.5,
+  b5: 18.9,
+  b6: 21.0,
+  b7: 24.667,
+  b8: 27.7,
   end: 30.7667,
 };
-
-export const voFrames = (sec: number) => Math.round(sec * FPS);
-
-/** Measured VO line onsets on the delivered take, in frames. */
-export const VO = {
-  sepatuKotor: voFrames(0.16),
-  malesNyuci: voFrames(0.86),
-  wajar: voFrames(1.46),
-  kerja: voFrames(2.64),
-  kuliah: voFrames(3.24),
-  sepatumu: voFrames(4.32),
-  terlantar: voFrames(4.58),
-  serahin: voFrames(5.84),
-  kotornya: voFrames(12.3),
-  dudukManis: voFrames(14.5),
-  bersihLagi: voFrames(16.11),
-  siapDipakai: voFrames(16.8),
-  mulai: voFrames(19.84),
-  udahBalik: voFrames(21.0),
-  blitar: voFrames(24.44),
-  kediri: voFrames(25.6),
-  chat: voFrames(27.72),
-  sepatumuNunggu: voFrames(29.14),
-};
-
-/** Measured speech activity of the delivered take, in seconds. Drives the music ducking. */
-export const VO_ACTIVITY: Array<[number, number]> = [
-  [0.16, 0.6], [0.86, 1.18], [1.46, 2.28], [2.64, 3.52], [3.82, 3.98], [4.32, 5.4],
-  [5.84, 7.86], [8.52, 9.4], [10.08, 10.6], [11.14, 11.92], [12.3, 14.12],
-  [14.5, 15.66], [16.1, 18.42], [18.7, 19.52], [19.84, 20.6], [20.96, 22.74],
-  [22.96, 24.14], [24.44, 26.02], [26.2, 27.48], [27.72, 28.9], [29.14, 30.6],
-];

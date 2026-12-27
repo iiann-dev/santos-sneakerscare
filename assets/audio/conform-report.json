@@ -8,27 +8,37 @@
    "track": "0.000-8.000"
   },
   {
-   "ad": "8.000-28.930",
-   "track": "16.070-37.000"
+   "ad": "8.000-14.500",
+   "track": "8.500-15.000"
   },
   {
-   "ad": "28.930-30.750",
-   "track": "38.500-40.320"
+   "ad": "14.500-28.430",
+   "track": "16.070-30.000"
+  },
+  {
+   "ad": "28.430-30.750",
+   "track": "38.000-40.320"
   }
  ],
  "output_duration": 30.75,
  "joints": [
   {
    "at_seconds": 8.0,
-   "chroma_cosine": 0.734,
-   "raw_step_over_local_median": 32.22,
-   "raw_step_amplitude": 0.15126
+   "chroma_cosine": 0.929,
+   "raw_step_over_local_median": 95.59,
+   "raw_step_amplitude": 0.36429
   },
   {
-   "at_seconds": 28.93,
-   "chroma_cosine": 0.948,
-   "raw_step_over_local_median": 32.55,
-   "raw_step_amplitude": 0.09169
+   "at_seconds": 14.5,
+   "chroma_cosine": 0.869,
+   "raw_step_over_local_median": 52.52,
+   "raw_step_amplitude": 0.43473
+  },
+  {
+   "at_seconds": 28.43,
+   "chroma_cosine": 0.887,
+   "raw_step_over_local_median": 80.75,
+   "raw_step_amplitude": 0.40701
   }
  ]
 }
