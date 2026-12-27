@@ -90,6 +90,15 @@ jobs:
           mkdir -p out
           npx remotion render src/index.ts "$COMP" out/santos-raw.mp4 --props="$PROPS_PATH" --codec=h264 --crf=18 --pixel-format=yuv420p --concurrency=2
 
+      - name: Install ffmpeg
+        if: inputs.mode == 'final'
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          ffmpeg -version | head -1
+
       - name: Loudness pass and QA
         if: inputs.mode == 'final'
         run: bash scripts/normalize.sh out/santos-raw.mp4 out/final.mp4
