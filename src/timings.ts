@@ -111,7 +111,7 @@ export const SCENES: SceneDef[] = [
       slap1: at(wordFrame("Kerja"), B2), // 6.40
       slap2: at(wordFrame("kuliah"), B2), // 8.56
       slap3: at(wordFrame("Sepatumu"), B2), // 10.14
-      sweep: 178, // clear the stickers just before the cut
+      sweep: 172, // 11.73, clear the stickers before the transition window opens at 12.13
     },
   },
   {

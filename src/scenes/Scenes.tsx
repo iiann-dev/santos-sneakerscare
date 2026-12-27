@@ -111,18 +111,23 @@ export const B2Pain: React.FC = () => {
           <ShoePhoto state="dirty" tone="dark" place={{ x: 0, y: 0, width: 900 }} />
         </div>
       </div>
-      {PAIN.map((line, i) => (
-        <Sticker
-          key={line}
-          x={100}
-          y={300 + i * 175}
-          rotate={[-3, 2, -2][i]}
-          size={54}
-          at={[cue("B2", "slap1"), cue("B2", "slap2"), cue("B2", "slap3")][i]}
-        >
-          {line}
-        </Sticker>
-      ))}
+      {/* the stickers sweep out with the shoe, before the transition, or they ride into the
+          next scene as clutter. Translate only: a rotation around a zero-size wrapper's
+          origin would swing them across the frame. */}
+      <div style={{ transform: `translateX(${out * 1400}px)` }}>
+        {PAIN.map((line, i) => (
+          <Sticker
+            key={line}
+            x={100}
+            y={300 + i * 175}
+            rotate={[-3, 2, -2][i]}
+            size={54}
+            at={[cue("B2", "slap1"), cue("B2", "slap2"), cue("B2", "slap3")][i]}
+          >
+            {line}
+          </Sticker>
+        ))}
+      </div>
       <Cap tone="dark">Kerja sampai malam. Kuliah numpuk. Sepatumu? Terlantar.</Cap>
     </World>
   );
