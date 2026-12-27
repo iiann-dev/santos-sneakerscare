@@ -4,3 +4,5 @@ loudness.json
 input-props.json
 *.log
 .DS_Store
+__pycache__/
+*.pyc
