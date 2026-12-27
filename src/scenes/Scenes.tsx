@@ -249,15 +249,18 @@ export const B5Result: React.FC = () => {
       <div style={{ transform: `scale(${at(cue("B5", "before"))})`, transformOrigin: "left top" }}>
         <ShoePhoto state="dirty" tone="light" place={{ x: 70, y: 650, width: 430 }} />
       </div>
-      <Sticker x={580} y={560} rotate={3} size={46} at={cue("B5", "after") + 2}>
+      <Sticker x={580} y={560} rotate={3} size={46} at={cue("B5", "sticker")}>
         SESUDAH
       </Sticker>
-      <div style={{ transform: `scale(${at(cue("B5", "after"))})`, transformOrigin: "left top" }}>
+      <div
+        style={{
+          transform: `scale(${at(cue("B5", "sticker"))})`,
+          transformOrigin: "left top",
+        }}
+      >
         <ShoePhoto state="clean" tone="light" place={{ x: 560, y: 650, width: 430 }} />
       </div>
-      <Sticker x={140} y={1120} rotate={-2} size={54} at={cue("B5", "sticker")}>
-        Foto asli, bukan AI.
-      </Sticker>
+      {/* no "real photo" annotation on screen: the photo is the proof, not a caption */}
       <Cap tone="light">Bersih lagi. Siap dipakai.</Cap>
     </World>
   );
