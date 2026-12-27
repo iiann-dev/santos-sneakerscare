@@ -1,0 +1,16 @@
+{
+ "registration_iou": 0.8547,
+ "overlap_px": 526955,
+ "colour": {
+  "mean_dE": 21.18,
+  "pct_over_5": 89.9,
+  "pct_over_10": 72.0,
+  "pct_over_20": 38.2
+ },
+ "bw": {
+  "mean_dL": 45.6,
+  "pct_over_30": 50.0,
+  "pct_over_50": 31.7,
+  "gain": 1.0563
+ }
+}

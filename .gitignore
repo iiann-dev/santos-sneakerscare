@@ -1,0 +1,6 @@
+node_modules/
+out/
+loudness.json
+input-props.json
+*.log
+.DS_Store

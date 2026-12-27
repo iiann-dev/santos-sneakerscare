@@ -1,0 +1,34 @@
+{
+ "source_duration": 40.32,
+ "detected_drop": 16.07,
+ "detected_final_hit": 39.425,
+ "map": [
+  {
+   "ad": "0.000-8.000",
+   "track": "0.000-8.000"
+  },
+  {
+   "ad": "8.000-28.930",
+   "track": "16.070-37.000"
+  },
+  {
+   "ad": "28.930-30.750",
+   "track": "38.500-40.320"
+  }
+ ],
+ "output_duration": 30.75,
+ "joints": [
+  {
+   "at_seconds": 8.0,
+   "chroma_cosine": 0.734,
+   "raw_step_over_local_median": 32.22,
+   "raw_step_amplitude": 0.15126
+  },
+  {
+   "at_seconds": 28.93,
+   "chroma_cosine": 0.948,
+   "raw_step_over_local_median": 32.55,
+   "raw_step_amplitude": 0.09169
+  }
+ ]
+}

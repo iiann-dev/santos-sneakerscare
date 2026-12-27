@@ -1,0 +1,122 @@
+name: 'Render Santos 30s (video stack v2)'
+
+# Manual trigger only. draft = one still for review, final = full render + loudness pass + QA.
+on:
+  workflow_dispatch:
+    inputs:
+      composition:
+        description: 'Composition ID'
+        required: true
+        default: 'Santos-30'
+      props_file:
+        description: 'Committed props JSON path'
+        required: true
+        default: 'props/job.json'
+      props_json:
+        description: 'Optional inline JSON override, e.g. {"hook":"B"}'
+        required: false
+        default: ''
+      mode:
+        description: 'draft (one still) or final (full render)'
+        required: true
+        default: 'draft'
+        type: choice
+        options:
+          - draft
+          - final
+      frame:
+        description: 'Frame number for the draft still'
+        required: false
+        default: '300'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: santos-render-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: List compositions
+        run: npx remotion compositions src/index.ts
+
+      - name: Resolve props
+        id: props
+        env:
+          INLINE: ${{ inputs.props_json }}
+          FILE: ${{ inputs.props_file }}
+        run: |
+          if [ -n "$INLINE" ]; then
+            printf '%s' "$INLINE" > input-props.json
+            echo "path=input-props.json" >> "$GITHUB_OUTPUT"
+          else
+            test -f "$FILE" || { echo "Missing props file: $FILE" >&2; exit 1; }
+            echo "path=$FILE" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Draft still
+        if: inputs.mode == 'draft'
+        env:
+          COMP: ${{ inputs.composition }}
+          PROPS_PATH: ${{ steps.props.outputs.path }}
+          FRAME: ${{ inputs.frame }}
+        run: |
+          mkdir -p out
+          npx remotion still src/index.ts "$COMP" out/draft.png --frame="$FRAME" --props="$PROPS_PATH"
+
+      - name: Render final picture with baked audio
+        if: inputs.mode == 'final'
+        env:
+          COMP: ${{ inputs.composition }}
+          PROPS_PATH: ${{ steps.props.outputs.path }}
+        run: |
+          mkdir -p out
+          npx remotion render src/index.ts "$COMP" out/santos-raw.mp4 --props="$PROPS_PATH" --codec=h264 --crf=18 --pixel-format=yuv420p --concurrency=2
+
+      - name: Loudness pass and QA
+        if: inputs.mode == 'final'
+        run: bash scripts/normalize.sh out/santos-raw.mp4 out/final.mp4
+
+      - name: QA stills out of the render
+        if: inputs.mode == 'final'
+        run: |
+          mkdir -p out/qa
+          for t in 1.0 4.0 6.7 10.0 13.3 17.3 22.0 25.3 28.3; do
+            ffmpeg -y -v error -ss "$t" -i out/final.mp4 -frames:v 1 "out/qa/f_${t}.png"
+          done
+          ls -l out/qa
+
+      - name: Upload draft
+        if: inputs.mode == 'draft'
+        uses: actions/upload-artifact@v4
+        with:
+          name: draft-${{ github.run_number }}
+          path: out/draft.png
+          retention-days: 1
+
+      - name: Upload final
+        if: inputs.mode == 'final'
+        uses: actions/upload-artifact@v4
+        with:
+          name: final-${{ github.run_number }}
+          path: |
+            out/final.mp4
+            out/qa/*.png
+          retention-days: 1

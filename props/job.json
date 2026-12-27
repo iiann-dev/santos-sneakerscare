@@ -1,0 +1,10 @@
+{
+  "hook": "A",
+  "narration": "",
+  "musicPrompt": "",
+  "musicDurationMs": 30750,
+  "sfxPrompt": "",
+  "sfxDuration": 0,
+  "audio_source": "provided",
+  "note": "Renders silent video + baked audio from public/audio (VO, conformed music bed, SFX hits). No TTS or music API keys are used, so this job needs no GitHub secrets."
+}

@@ -1,0 +1,22 @@
+{
+ "a": {
+  "mean_l_dirty": 0.0688,
+  "mean_l_clean": 0.3799,
+  "dots_coverage": 0.0476
+ },
+ "b": {
+  "mean_l_dirty": 0.0688,
+  "mean_l_clean": 0.3799,
+  "dots_coverage": 0.0476
+ },
+ "c": {
+  "mean_l_dirty": 0.0688,
+  "mean_l_clean": 0.3799,
+  "dots_coverage": 0.0476
+ },
+ "anchor": {
+  "clean_p92": 0.8799,
+  "gain": 1.0563,
+  "iou": 0.8547
+ }
+}

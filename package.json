@@ -1,0 +1,30 @@
+{
+  "name": "santos-sneakerscare-30",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Santos Sneakerscare 30s ad - 1080x1920, 30 fps, 923 frames, monochrome world + original colour shoe photos",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "still": "remotion still src/index.ts Santos-30 out/draft.png",
+    "lint": "tsc --noEmit",
+    "render": "remotion render src/index.ts Santos-30 out/santos-30.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.539",
+    "@remotion/google-fonts": "4.0.539",
+    "@remotion/layout-utils": "4.0.539",
+    "@remotion/media-utils": "4.0.539",
+    "@remotion/noise": "4.0.539",
+    "@remotion/paths": "4.0.539",
+    "@remotion/shapes": "4.0.539",
+    "@remotion/transitions": "4.0.539",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "remotion": "4.0.539"
+  },
+  "devDependencies": {
+    "@types/react": "19.1.8",
+    "@types/react-dom": "19.1.6",
+    "typescript": "5.9.2"
+  }
+}

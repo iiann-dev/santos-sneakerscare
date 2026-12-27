@@ -1,0 +1,30 @@
+
+<!DOCTYPE html>
+<html>
+<head><style>body { background: #333; color: white; font-family: sans-serif; }</style></head>
+<body>
+    <h1>Santos Sneakerscare - Sneaker Preview</h1>
+    <div style="display:flex; gap: 20px;">
+        <div style="background:#0A0A0A; padding:20px;">
+            <h3>Dirty Shoe (#0A0A0A bg)</h3>
+            <!-- Embedding dirty SVG content here -->
+            <div id="dirty-container"></div>
+        </div>
+        <div style="background:#FFFFFF; padding:20px;">
+            <h3>Clean Shoe (#FFFFFF bg)</h3>
+            <div id="clean-container-white"></div>
+        </div>
+        <div style="background:#0A0A0A; padding:20px;">
+            <h3>Clean Shoe (#0A0A0A bg)</h3>
+            <div id="clean-container-black"></div>
+        </div>
+    </div>
+    <script>
+        fetch('sneaker.svg').then(r => r.text()).then(t => document.getElementById('dirty-container').innerHTML = t);
+        fetch('sneaker-clean.svg').then(r => r.text()).then(t => {
+            document.getElementById('clean-container-white').innerHTML = t;
+            document.getElementById('clean-container-black').innerHTML = t;
+        });
+    </script>
+</body>
+</html>
