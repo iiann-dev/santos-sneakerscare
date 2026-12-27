@@ -30,7 +30,7 @@ export const RemotionRoot: React.FC = () => {
         fps={30}
         width={W}
         height={H}
-        defaultProps={{ hook: "A" as const }}
+        defaultProps={{ hook: "A" as const, captions: "minimal" as const }}
       />
       <Still
         id="Santos-Thumb"

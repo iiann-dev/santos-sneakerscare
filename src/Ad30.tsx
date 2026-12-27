@@ -14,9 +14,10 @@ import { fade } from "@remotion/transitions/fade";
 import { B1Hook, B2Pain, B3Turn, B4Money, B5Result, B6Price, B7Local, B8Cta } from "./scenes/Scenes";
 import { SFX, SFX_SCALE, VO_GAIN, musicGain } from "./audio";
 import { SCENES } from "./timings";
+import { CaptionModeProvider, type CaptionMode } from "./captions";
 import "./fonts";
 
-export type AdProps = { hook: "A" | "B" | "C" };
+export type AdProps = { hook: "A" | "B" | "C"; captions?: CaptionMode };
 
 const len = (id: string) => SCENES.find((s) => s.id === id)!.length;
 const trans = (id: string) => SCENES.find((s) => s.id === id)!.transitionOutFrames;
@@ -43,9 +44,10 @@ const Bed: React.FC = () => {
   );
 };
 
-export const Ad30: React.FC<AdProps> = ({ hook }) => {
+export const Ad30: React.FC<AdProps> = ({ hook, captions = "minimal" }) => {
   return (
-    <AbsoluteFill style={{ backgroundColor: "#0A0A0A" }}>
+    <CaptionModeProvider mode={captions}>
+      <AbsoluteFill style={{ backgroundColor: "#0A0A0A" }}>
       <TransitionSeries>
         <TransitionSeries.Sequence durationInFrames={len("B1")}>
           <B1Hook hook={hook} />
@@ -80,6 +82,7 @@ export const Ad30: React.FC<AdProps> = ({ hook }) => {
         </TransitionSeries.Sequence>
       </TransitionSeries>
       <Bed />
-    </AbsoluteFill>
+      </AbsoluteFill>
+    </CaptionModeProvider>
   );
 };

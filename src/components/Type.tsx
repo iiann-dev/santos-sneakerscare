@@ -167,7 +167,8 @@ export const PriceCounter: React.FC<{
   x?: number;
   y?: number;
   colour?: string;
-}> = ({ at, end, x = 540, y = 660, colour = INK }) => {
+  size?: number;
+}> = ({ at, end, x = 540, y = 660, colour = INK, size = TYPE.priceNumber }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const local = frame - at;
@@ -194,8 +195,8 @@ export const PriceCounter: React.FC<{
         opacity: local >= 0 ? 1 : 0,
       }}
     >
-      <span style={{ fontSize: TYPE.priceRp, verticalAlign: "28px" }}>Rp</span>
-      <span style={{ fontSize: TYPE.priceNumber }}>{value.toLocaleString("id-ID")}</span>
+      <span style={{ fontSize: size * 0.44, verticalAlign: "28px" }}>Rp</span>
+      <span style={{ fontSize: size }}>{value.toLocaleString("id-ID")}</span>
     </div>
   );
 };

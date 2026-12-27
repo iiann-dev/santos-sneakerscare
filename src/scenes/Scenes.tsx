@@ -2,7 +2,6 @@ import React from "react";
 import {
   AbsoluteFill,
   interpolate,
-  random,
   spring,
   useCurrentFrame,
   useVideoConfig,
@@ -15,20 +14,64 @@ import {
   GrimeFlecks,
   IrisReveal,
   ShoePhoto,
+  ShoeShadow,
+  SpecularSweep,
   Wash,
   useEntrySpring,
 } from "../components/Shoe";
 import { FONT_STACK, INK, PAPER, SPRING, TYPE, V2, V3, V4, V5 } from "../theme";
 import { SCENES } from "../timings";
+import { captionVisible, useCaptionMode } from "../captions";
 
 const cue = (id: string, key: string) => SCENES.find((s) => s.id === id)!.cues[key];
 
 /** Everything that talks must stay above the TikTok bottom UI: caption line sits at 1420. */
 const CAP_Y = 1420;
-const Cap: React.FC<{ tone: "dark" | "light"; children: React.ReactNode }> = ({ tone, children }) => (
-  <Caption x={110} y={CAP_Y} colour={tone === "dark" ? V4 : V2} size={46} width={860}>
+
+/**
+ * A VO caption. `carried` means the same line is already on screen as a sticker or a
+ * headline, in which case the caption is dropped unless the mode is "full".
+ */
+const Cap: React.FC<{ tone: "dark" | "light"; carried?: boolean; children: React.ReactNode }> = ({
+  tone,
+  carried = true,
+  children,
+}) => {
+  const mode = useCaptionMode();
+  if (!captionVisible(mode, carried)) return null;
+  return (
+    <Caption x={110} y={CAP_Y} colour={tone === "dark" ? V4 : V2} size={46} width={860}>
+      {children}
+    </Caption>
+  );
+};
+
+/** An operational fact, kept as a real note on the sheet instead of an asterisked footnote. */
+const Note: React.FC<{ x: number; y: number; rotate?: number; children: React.ReactNode }> = ({
+  x,
+  y,
+  rotate = -2,
+  children,
+}) => (
+  <div
+    style={{
+      position: "absolute",
+      left: x,
+      top: y,
+      transform: `rotate(${rotate}deg)`,
+      backgroundColor: V5,
+      border: `6px solid ${INK}`,
+      borderRadius: 4,
+      padding: "10px 18px 12px",
+      fontFamily: FONT_STACK.text,
+      fontWeight: 700,
+      fontSize: 42,
+      color: INK,
+      whiteSpace: "nowrap",
+    }}
+  >
     {children}
-  </Caption>
+  </div>
 );
 
 /* ------------------------------------------------------------------ B1 hook */
@@ -37,6 +80,48 @@ const HOOKS: Record<string, { lines: string[]; vo: string }> = {
   A: { lines: ["SEPATU KOTOR.", "MALES NYUCI?"], vo: "Sepatu kotor. Males nyuci? Wajar." },
   B: { lines: ["WEEKEND AKU CUCI.", "- KAMU, 3 MINGGU LALU."], vo: "Weekend aku cuci. Kamu, tiga minggu lalu." },
   C: { lines: ["MALES NYUCI SEPATU?", "Rp30.000. BERES."], vo: "Males nyuci sepatu? Tiga puluh ribu. Beres." },
+};
+
+/**
+ * The impact has a cause: the landing knocks three blank excuse cards off the sheet and they
+ * scatter outward. Same information B2 then spells out as stickers, but here it happens,
+ * instead of appearing.
+ */
+const ExcuseCards: React.FC<{ at: number }> = ({ at }) => {
+  const frame = useCurrentFrame();
+  const p = interpolate(frame, [at, at + 16], [0, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  return (
+    <AbsoluteFill style={{ pointerEvents: "none" }}>
+      {[0, 1, 2].map((i) => {
+        const dir = i - 1;
+        return (
+          <div
+            key={i}
+            style={{
+              position: "absolute",
+              left: 540 + dir * 340 * p - 150,
+              top: 1290 - p * (150 + Math.abs(dir) * 60),
+              width: 300,
+              height: 168,
+              backgroundColor: V5,
+              border: `8px solid ${INK}`,
+              borderRadius: 6,
+              transform: `rotate(${dir * 22 * p}deg) scaleY(${1 - 0.35 * p})`,
+              // crisp while it travels, then it leaves: a half-transparent card reads as a
+              // grey ghost instead of a sheet of paper
+              opacity: interpolate(p, [0, 0.62, 1], [1, 1, 0], {
+                extrapolateLeft: "clamp",
+                extrapolateRight: "clamp",
+              }),
+            }}
+          />
+        );
+      })}
+    </AbsoluteFill>
+  );
 };
 
 export const B1Hook: React.FC<{ hook?: "A" | "B" | "C" }> = ({ hook = "A" }) => {
@@ -51,11 +136,8 @@ export const B1Hook: React.FC<{ hook?: "A" | "B" | "C" }> = ({ hook = "A" }) => 
 
   return (
     <World tone="dark">
-      <div style={{ transform: `translateY(${y}px) translateX(${shake}px)` }}>
-        <ShoePhoto state="dirty" tone="dark" place={{ x: 70, y: 700, width: 940 }} />
-      </div>
-      <Dust local={frame} at={land} />
-      {/* headline: 150 px so four lines fit, and it steps back when "Wajar." takes over */}
+      {/* headline first, shoe second: the shoe overlaps the type and its die-cut outline is
+          the separator, so the two read as one object instead of a page layout */}
       <div
         style={{
           opacity: interpolate(
@@ -69,12 +151,18 @@ export const B1Hook: React.FC<{ hook?: "A" | "B" | "C" }> = ({ hook = "A" }) => 
         <Headline
           lines={copy.lines}
           at={[cue("B1", "line1"), cue("B1", "line2")]}
-          size={140}
+          size={132}
           x={100}
-          y={200}
+          y={430}
           width={880}
         />
       </div>
+      <ExcuseCards at={land} />
+      <div style={{ transform: `translateY(${y}px) translateX(${shake}px)` }}>
+        <ShoeShadow state="dirty" tone="dark" place={{ x: 70, y: 700, width: 940 }} />
+        <ShoePhoto state="dirty" tone="dark" place={{ x: 70, y: 700, width: 940 }} />
+      </div>
+      <Dust local={frame} at={land} x={540} y={1340} />
       <Sticker x={330} y={160} rotate={-4} size={TYPE.handwritten} font="hand" at={cue("B1", "wajar")}>
         Wajar.
       </Sticker>
@@ -108,6 +196,7 @@ export const B2Pain: React.FC = () => {
         }}
       >
         <div style={{ transform: `scale(${shrink})`, transformOrigin: "left top" }}>
+          <ShoeShadow state="dirty" tone="dark" place={{ x: 0, y: 0, width: 900 }} />
           <ShoePhoto state="dirty" tone="dark" place={{ x: 0, y: 0, width: 900 }} />
         </div>
       </div>
@@ -147,14 +236,17 @@ export const B3Turn: React.FC = () => {
   });
   const sil = frame >= cue("B3", "silhouette");
   return (
-    <World tone="dark" specks={false}>
+    <World tone="dark">
       {sil ? (
-        <ShoePhoto
-          state="dirty"
-          tone="dark"
-          place={{ x: 240, y: 820, width: 620 }}
-          style={{ filter: "brightness(0) invert(1)", opacity: 0.2 }}
-        />
+        <>
+          <ShoeShadow state="clean" tone="dark" place={{ x: 240, y: 820, width: 620 }} />
+          <ShoePhoto
+            state="clean"
+            tone="dark"
+            place={{ x: 240, y: 820, width: 620 }}
+            style={{ filter: "brightness(0) invert(1)", opacity: 0.2 }}
+          />
+        </>
       ) : null}
       <div
         style={{
@@ -216,7 +308,12 @@ export const B4Money: React.FC = () => {
   const stop = cue("B4", "hitstop");
   const f = frame < stop ? frame : frame < stop + 4 ? stop : frame - 4;
   const hit = f >= stop && f < stop + 4; // the 4-frame freeze, applied as a squash
-  const entry = useEntrySpring(frame, 1.3) * (hit ? 0.985 : 1);
+  // a very slow push-in across the beat: the frame keeps living instead of freezing
+  const push = interpolate(frame, [40, 132], [1, 1.055], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const entry = useEntrySpring(frame, 1.3) * push * (hit ? 0.985 : 1);
   const starts = [
     cue("B4", "stroke1"),
     cue("B4", "stroke2"),
@@ -232,6 +329,7 @@ export const B4Money: React.FC = () => {
           Scale goes into `place`, never into a wrapper: a wrapper around absolutely
           positioned children has zero size, so its transform-origin lands on (0,0) of the
           frame and the shoe slides down and out. */}
+      <ShoeShadow state="dirty" tone="dark" place={{ ...PLACE, scale: entry }} />
       <BrushReveal
         place={{ ...PLACE, scale: entry }}
         tone="dark"
@@ -246,21 +344,31 @@ export const B4Money: React.FC = () => {
         frameOverride={f}
       />
       <GrimeFlecks place={PLACE} starts={starts} />
+      <SpecularSweep place={{ ...PLACE, scale: entry }} at={cue("B4", "glint")} duration={26} />
       <GlintStar place={PLACE} at={cue("B4", "glint")} frameOverride={f} />
+      {/* the world whitens out of the shoe's own side of the frame, five broad bands of the
+          same wipe that just cleaned it */}
+      <IrisReveal at={cue("B4", "iris")} duration={34} place={PLACE} state="clean" frameOverride={f}>
+        <ShoeShadow state="clean" tone="light" place={{ ...PLACE, scale: entry }} />
+        <ShoePhoto state="clean" tone="light" place={{ ...PLACE, scale: entry }} />
+      </IrisReveal>
+      {/* text sits above the flood, and the dark-world caption leaves as the white arrives so
+          it never turns into grey-on-white and never fights B5's own caption */}
       <Sticker x={130} y={300} rotate={-3} size={58} at={cue("B4", "sticker")}>
         KOTORNYA HILANG.
       </Sticker>
-      <Cap tone="dark">Kotornya hilang. Kamu tinggal duduk manis.</Cap>
-      {/* the world flips to white from the toe */}
-      <IrisReveal
-        at={cue("B4", "iris")}
-        duration={22}
-        cx={PLACE.x + PLACE.width * 0.82}
-        cy={PLACE.y + 420}
-        frameOverride={f}
+      <div
+        style={{
+          opacity: interpolate(f, [cue("B4", "iris"), cue("B4", "iris") + 22], [1, 0], {
+            extrapolateLeft: "clamp",
+            extrapolateRight: "clamp",
+          }),
+        }}
       >
-        <ShoePhoto state="clean" tone="light" place={{ x: 70, y: 600, width: 940 }} />
-      </IrisReveal>
+        <Cap tone="dark" carried={false}>
+          Kamu tinggal duduk manis.
+        </Cap>
+      </div>
     </World>
   );
 };
@@ -272,77 +380,158 @@ export const B5Result: React.FC = () => {
   const { fps } = useVideoConfig();
   const at = (n: number, from = 1.12) =>
     interpolate(spring({ frame: frame - n, fps, config: SPRING.gentle }), [0, 1], [from, 1]);
+  const before = { x: 70, y: 690, width: 560, scale: at(cue("B5", "before")) };
+  const after = { x: 500, y: 690, width: 560, scale: at(cue("B5", "after")) };
   return (
     <World tone="light">
+      {/* headline first, photos second: the die-cut outlines cut into the type's baseline */}
       <Headline
         lines={["BERSIH", "LAGI."]}
         at={[cue("B5", "headline"), cue("B5", "headline") + 6]}
         size={158}
         colour={INK}
         x={100}
-        y={230}
+        y={280}
         width={880}
       />
-      <Sticker x={110} y={610} rotate={-4} size={46} at={cue("B5", "before") + 2}>
+      <Sticker x={110} y={640} rotate={-4} size={46} at={cue("B5", "before") + 2}>
         SEBELUM
       </Sticker>
-      <ShoePhoto
-        state="dirty"
-        tone="light"
-        place={{ x: 70, y: 700, width: 560, scale: at(cue("B5", "before")) }}
-        at={cue("B5", "before")}
-      />
-      <Sticker x={600} y={610} rotate={3} size={46} at={cue("B5", "after") + 2}>
+      <Sticker x={600} y={640} rotate={3} size={46} at={cue("B5", "after") + 2}>
         SESUDAH
       </Sticker>
-      <ShoePhoto
-        state="clean"
-        tone="light"
-        place={{ x: 500, y: 700, width: 560, scale: at(cue("B5", "after")) }}
-        at={cue("B5", "after")}
-      />
+      <ShoeShadow state="dirty" tone="light" place={before} at={cue("B5", "before")} />
+      <ShoePhoto state="dirty" tone="light" place={before} at={cue("B5", "before")} />
+      <ShoeShadow state="clean" tone="light" place={after} at={cue("B5", "after")} />
+      <ShoePhoto state="clean" tone="light" place={after} at={cue("B5", "after")} />
       {/* no "real photo" annotation on screen: the photo is the proof, not a caption */}
-      <Cap tone="light">Bersih lagi. Siap dipakai.</Cap>
+      {/* the headline already says BERSIH LAGI */}
+      <Cap tone="light" carried={false}>
+        Siap dipakai.
+      </Cap>
     </World>
   );
 };
 
 /* ------------------------------------------------------------------ B6 price */
 
+/**
+ * The price arrives as an object: a paper tag with a punched hole drops onto the sheet while
+ * a print bar sweeps the number in, the way a photocopier lays down toner. Not a centred
+ * number over a small label.
+ */
+const PriceTag: React.FC<{ at: number; children: React.ReactNode }> = ({ at, children }) => {
+  const frame = useCurrentFrame();
+  const p = interpolate(frame, [at, at + 9], [0, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+    easing: (t) => 1 - Math.pow(1 - t, 3),
+  });
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: 60,
+        top: 360 + (1 - p) * -70,
+        width: 960,
+        height: 520,
+        backgroundColor: V5,
+        border: `10px solid ${INK}`,
+        borderRadius: 10,
+        transform: `rotate(${-1.8 + (1 - p) * 4}deg)`,
+        opacity: p,
+        boxShadow: "14px 14px 0 rgba(14,14,14,0.14)",
+      }}
+    >
+      {/* punched hole and its string, so the tag reads as a tag and not as a card */}
+      <div
+        style={{
+          position: "absolute",
+          left: 40,
+          top: 42,
+          width: 34,
+          height: 34,
+          borderRadius: 34,
+          backgroundColor: PAPER,
+          border: `8px solid ${INK}`,
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          left: -150,
+          top: 40,
+          width: 200,
+          height: 10,
+          backgroundColor: INK,
+          transform: "rotate(-26deg)",
+          transformOrigin: "right center",
+        }}
+      />
+      {children}
+    </div>
+  );
+};
+
 export const B6Price: React.FC = () => {
   const frame = useCurrentFrame();
-  const slide = interpolate(frame, [cue("B6", "kicker"), cue("B6", "kicker") + 8], [40, 0], {
+  const kicker = cue("B6", "kicker");
+  const slide = interpolate(frame, [kicker, kicker + 8], [34, 0], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const printing = interpolate(frame, [cue("B6", "countStart"), cue("B6", "countEnd")], [0, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
   return (
     <World tone="light">
-      <div
-        style={{
-          position: "absolute",
-          left: 0,
-          top: 430 + slide,
-          width: 1080,
-          textAlign: "center",
-          fontFamily: FONT_STACK.text,
-          fontWeight: 700,
-          letterSpacing: 8,
-          fontSize: TYPE.priceKicker,
-          color: INK,
-        }}
-      >
-        MULAI DARI
-      </div>
-      <PriceCounter at={cue("B6", "countStart")} end={cue("B6", "countEnd")} y={520} />
-      <Underline x={300} y={830} width={480} at={cue("B6", "underline")} />
-      <Sticker x={200} y={900} rotate={-3} size={50} at={cue("B6", "sticker")}>
+      <PriceTag at={kicker}>
+        <div
+          style={{
+            position: "absolute",
+            left: 0,
+            top: 56 + slide,
+            width: "100%",
+            textAlign: "center",
+            fontFamily: FONT_STACK.text,
+            fontWeight: 700,
+            letterSpacing: 8,
+            fontSize: TYPE.priceKicker,
+            color: INK,
+          }}
+        >
+          MULAI DARI
+        </div>
+        {/* the print bar lays the number down and leaves */}
+        <div
+          style={{
+            position: "absolute",
+            left: 40,
+            top: 150 + printing * 250,
+            width: 844,
+            height: 26,
+            background:
+              "linear-gradient(90deg, rgba(14,14,14,0) 0%, rgba(14,14,14,0.5) 50%, rgba(14,14,14,0) 100%)",
+            opacity: printing > 0 && printing < 1 ? 1 : 0,
+          }}
+        />
+        <PriceCounter
+          at={cue("B6", "countStart")}
+          end={cue("B6", "countEnd")}
+          y={176}
+          size={186}
+        />
+        <Underline x={250} y={440} width={480} at={cue("B6", "underline")} />
+      </PriceTag>
+      <Sticker x={210} y={940} rotate={-3} size={50} at={cue("B6", "sticker")}>
         Harga sekali makan siang.
       </Sticker>
       <div
         style={{
           position: "absolute",
           left: 0,
-          top: 1100,
+          top: 1120,
           width: 1080,
           textAlign: "center",
           fontFamily: FONT_STACK.display,
@@ -353,9 +542,6 @@ export const B6Price: React.FC = () => {
       >
         Udah balik bersih.
       </div>
-      <Caption x={110} y={CAP_Y} colour={V2} size={44} width={860}>
-        *Deep clean standar, selesai +-3 hari. Antar-jemput: biaya sesuai jarak.
-      </Caption>
     </World>
   );
 };
@@ -389,7 +575,7 @@ export const B7Local: React.FC = () => {
         width={1080}
         height={420}
         viewBox="0 0 1080 420"
-        style={{ position: "absolute", top: 720, left: 0 }}
+        style={{ position: "absolute", top: 700, left: 0 }}
       >
         <path
           d="M 200 210 C 380 90, 700 90, 860 210"
@@ -400,13 +586,13 @@ export const B7Local: React.FC = () => {
           fill="none"
         />
       </svg>
-      <div style={{ position: "absolute", left: 176, top: 900, transform: pin(cue("B7", "pin1")) }}>
+      <div style={{ position: "absolute", left: 176, top: 860, transform: pin(cue("B7", "pin1")) }}>
         <div style={{ width: 34, height: 34, borderRadius: 34, backgroundColor: INK }} />
         <div style={{ fontFamily: FONT_STACK.display, fontSize: 52, color: INK, marginTop: 16 }}>
           BLITAR
         </div>
       </div>
-      <div style={{ position: "absolute", left: 810, top: 900, transform: pin(cue("B7", "pin2")) }}>
+      <div style={{ position: "absolute", left: 810, top: 860, transform: pin(cue("B7", "pin2")) }}>
         <div style={{ width: 34, height: 34, borderRadius: 34, backgroundColor: INK }} />
         <div style={{ fontFamily: FONT_STACK.display, fontSize: 52, color: INK, marginTop: 16 }}>
           KEDIRI
@@ -420,7 +606,7 @@ export const B7Local: React.FC = () => {
         style={{
           position: "absolute",
           left: 200 + ride * 660 - 75,
-          top: 930 + Math.sin(ride * Math.PI) * -110 - 43,
+          top: 890 + Math.sin(ride * Math.PI) * -110 - 43,
         }}
       >
         <path
@@ -429,9 +615,17 @@ export const B7Local: React.FC = () => {
         />
         <rect x={0} y={60} width={148} height={11} rx={5} fill={INK} />
       </svg>
-      <Sticker x={230} y={1090} rotate={-3} size={50} at={cue("B7", "pin2")}>
+      <Sticker x={230} y={1030} rotate={-3} size={50} at={cue("B7", "pin2")}>
         Orang sini, buat orang sini.
       </Sticker>
+      {/* the two operational facts the pack wanted as a footnote, kept as notes on the sheet,
+          where they matter: pickup is a Blitar/Kediri question, not price small print */}
+      <Note x={120} y={1170} rotate={-2}>
+        Selesai +-3 hari
+      </Note>
+      <Note x={540} y={1255} rotate={2}>
+        Antar-jemput: sesuai jarak
+      </Note>
       <Cap tone="light">Orang Blitar, orang Kediri, sepatunya kami urus.</Cap>
     </World>
   );
@@ -439,37 +633,125 @@ export const B7Local: React.FC = () => {
 
 /* ------------------------------------------------------------------ B8 CTA */
 
-const Pill: React.FC<{ y: number; glyph: string; value: string; at: number }> = ({
-  y,
-  glyph,
-  value,
-  at,
-}) => {
+/**
+ * The ending is the brand's own object, not a web footer: a rubber stamp hits the sheet, and
+ * the contacts are two different stickers, one peeking out from under the other.
+ */
+const Stamp: React.FC<{
+  at: number;
+  x: number;
+  y: number;
+  w: number;
+  pulse?: number;
+  children: React.ReactNode;
+}> = ({ at, x, y, w, pulse = 1, children }) => {
   const frame = useCurrentFrame();
-  const p = spring({ frame: frame - at, fps: 30, config: SPRING.sticker });
-  const s = interpolate(p, [0, 1], [0.94, 1]);
+  const p = interpolate(frame, [at, at + 7], [0, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+    easing: (t) => 1 - Math.pow(1 - t, 3),
+  });
+  const puff = interpolate(frame, [at, at + 10], [1, 0], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
   return (
     <div
       style={{
         position: "absolute",
-        left: 90,
+        left: x,
         top: y,
-        width: 900,
-        height: 168,
-        borderRadius: 26,
-        backgroundColor: INK,
-        display: "flex",
-        alignItems: "center",
-        gap: 28,
-        paddingLeft: 38,
-        transform: `scale(${s})`,
-        transformOrigin: "left center",
+        width: w,
+        transform: `scale(${(1.55 - 0.55 * p) * pulse}) rotate(${-5 + 3 * p}deg)`,
+        opacity: p > 0.05 ? 1 : 0,
       }}
     >
-      <div style={{ fontFamily: FONT_STACK.display, fontSize: 48, color: PAPER, width: 78 }}>
-        {glyph}
+      {/* double strike: the ink catches twice, a printing imperfection used on purpose */}
+      <div
+        style={{
+          position: "absolute",
+          left: 6,
+          top: 5,
+          width: "100%",
+          height: 132,
+          border: `10px solid ${INK}`,
+          borderRadius: 8,
+          opacity: 0.16,
+        }}
+      />
+      <div
+        style={{
+          position: "relative",
+          width: "100%",
+          height: 132,
+          border: `10px solid ${INK}`,
+          borderRadius: 8,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontFamily: FONT_STACK.display,
+          fontSize: 60,
+          color: INK,
+          letterSpacing: 1,
+        }}
+      >
+        {children}
       </div>
-      <div style={{ fontFamily: FONT_STACK.display, fontSize: 48, color: PAPER }}>{value}</div>
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <div
+          key={i}
+          style={{
+            position: "absolute",
+            left: `${8 + i * 16}%`,
+            top: i % 2 === 0 ? -14 : 130,
+            width: 4 + (i % 3) * 3,
+            height: 4 + (i % 3) * 3,
+            borderRadius: 8,
+            backgroundColor: INK,
+            opacity: puff * 0.8,
+            transform: `scale(${1 + (1 - puff) * 2})`,
+          }}
+        />
+      ))}
+    </div>
+  );
+};
+
+const Flap: React.FC<{
+  under?: boolean;
+  x: number;
+  y: number;
+  w: number;
+  rotate: number;
+  at: number;
+  children: React.ReactNode;
+}> = ({ under = false, x, y, w, rotate, at, children }) => {
+  const frame = useCurrentFrame();
+  const p = interpolate(frame, [at, at + 8], [0, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+    easing: (t) => 1 - Math.pow(1 - t, 3),
+  });
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: x,
+        top: y - (1 - p) * 26,
+        width: w,
+        transform: `rotate(${rotate}deg)`,
+        opacity: p,
+        backgroundColor: under ? V5 : INK,
+        border: `8px solid ${INK}`,
+        borderRadius: 6,
+        padding: "22px 30px",
+        fontFamily: FONT_STACK.display,
+        fontSize: 52,
+        color: under ? INK : PAPER,
+        boxShadow: under ? "none" : "12px 12px 0 rgba(14,14,14,0.16)",
+      }}
+    >
+      {children}
     </div>
   );
 };
@@ -489,7 +771,7 @@ export const B8Cta: React.FC = () => {
         style={{
           position: "absolute",
           left: 540 - 240,
-          top: 250,
+          top: 230,
           width: 480,
           transform: `scale(${interpolate(logoP, [0, 1], [0.8, 1])})`,
           transformOrigin: "center top",
@@ -497,23 +779,20 @@ export const B8Cta: React.FC = () => {
       >
         <Logo width={480} x={0} y={0} tone="light" />
       </div>
-      <div
-        style={{
-          position: "absolute",
-          left: 120,
-          top: 800,
-          width: 840,
-          height: 12,
-          backgroundColor: INK,
-          transform: `scaleX(${pulse})`,
-          transformOrigin: "center",
-        }}
-      />
-      <Pill y={860} glyph="WA" value="0895-3364-44449" at={cue("B8", "buttons")} />
-      <Pill y={1060} glyph="IG" value="@santos.sneakerscare" at={cue("B8", "secondPill")} />
-      <Sticker x={250} y={1270} rotate={-2} size={56} at={cue("B8", "sticker")}>
-        Serahin ke Santos.
-      </Sticker>
+      <Stamp at={cue("B8", "buttons")} x={100} y={810} w={880} pulse={pulse}>
+        SERAHIN KE SANTOS
+      </Stamp>
+      {/* two different objects, not twin pills: the IG sticker sits under the WA sticker */}
+      <Flap under x={180} y={1110} w={620} rotate={2.4} at={cue("B8", "secondPill")}>
+        IG @santos.sneakerscare
+      </Flap>
+      <Flap x={100} y={1010} w={780} rotate={-1.6} at={cue("B8", "buttons") + 4}>
+        WA 0895-3364-44449
+      </Flap>
+      {/* the VO line has no other carrier on screen, so it keeps its caption in minimal mode */}
+      <Cap tone="light" carried={false}>
+        Chat atau DM sekarang.
+      </Cap>
     </World>
   );
 };

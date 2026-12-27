@@ -6,13 +6,13 @@
  */
 import { Easing } from "remotion";
 
-export const INK = "#0A0A0A";
+export const INK = "#0E0E0E"; // matches the mean of public/ground/ink-paper.jpg
 export const V1 = "#262626";
 export const V2 = "#555555";
 export const V3 = "#8F8F8F";
 export const V4 = "#D6D6D6";
 export const V5 = "#EDEDED";
-export const PAPER = "#FFFFFF";
+export const PAPER = "#E8E8E8"; // matches the mean of public/ground/copy-paper.jpg
 
 export const W = 1080;
 export const H = 1920;

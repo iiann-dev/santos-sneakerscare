@@ -1,12 +1,20 @@
 import React from "react";
-import { AbsoluteFill, Img, interpolate, random, staticFile } from "remotion";
+import { AbsoluteFill, Img, interpolate, random, staticFile, useCurrentFrame } from "remotion";
 import { INK, PAPER, SAFE } from "../theme";
+import { TOTAL_FRAMES } from "../timings";
 
 /**
- * The world: a surface, not a swatch. Two flat grounds (ink for the first 8 s, paper
- * after the flip), halftone texture, paper specks and a light grain. No gradients, no
- * per-frame SVG filters - the grain and specks are baked tiles.
+ * The world is a surface, not a swatch.
+ *
+ * Both grounds are generated as pixels in assets/ground/build_ground.py: an ink-toner sheet
+ * (fibre, a faint halftone screen, lamp falloff from the upper left) and a photocopy sheet
+ * (fibre, unevenness, a shaded corner). On top of the plate the whole world drifts a few
+ * pixels across the film and the grain cycles eight baked offsets, so no frame is ever
+ * completely static.
  */
+const PLATE = { dark: "ground/ink-paper.jpg", light: "ground/copy-paper.jpg" } as const;
+const DRIFT_X = 14;
+const DRIFT_Y = 18;
 
 export const HalftoneShadow: React.FC<{
   x: number;
@@ -37,8 +45,10 @@ export const HalftoneShadow: React.FC<{
   );
 };
 
-const Grain: React.FC<{ tile: string; opacity: number }> = ({ tile, opacity }) => {
-  // 8 baked offsets, cycled per frame with a seeded jitter for texture diversity.
+/** Eight baked grain offsets, cycled per frame. */
+const Grain: React.FC<{ opacity: number }> = ({ opacity }) => {
+  const frame = useCurrentFrame();
+  const tile = 1 + (frame % 8);
   const fx = Math.floor(random(`gx-${tile}`) * 512);
   const fy = Math.floor(random(`gy-${tile}`) * 512);
   return (
@@ -47,7 +57,7 @@ const Grain: React.FC<{ tile: string; opacity: number }> = ({ tile, opacity }) =
         position: "absolute",
         inset: -40,
         opacity,
-        backgroundImage: `url(${staticFile(`texture/${tile}.png`)})`,
+        backgroundImage: `url(${staticFile(`texture/grain-${tile}.png`)})`,
         backgroundRepeat: "repeat",
         backgroundPosition: `${fx}px ${fy}px`,
         mixBlendMode: "overlay",
@@ -62,10 +72,33 @@ export const World: React.FC<{
   children?: React.ReactNode;
   specks?: boolean;
   grain?: boolean;
-}> = ({ tone, children, specks = true, grain = true }) => {
-  const bg = tone === "dark" ? INK : PAPER;
+}> = ({ tone, children, specks = false, grain = true }) => {
+  const frame = useCurrentFrame();
+  const d = interpolate(frame, [0, TOTAL_FRAMES], [0, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
   return (
-    <AbsoluteFill style={{ backgroundColor: bg }}>
+    <AbsoluteFill
+      style={{
+        backgroundColor: tone === "dark" ? INK : PAPER,
+        overflow: "hidden",
+      }}
+    >
+      <Img
+        src={staticFile(PLATE[tone])}
+        style={{
+          position: "absolute",
+          left: -DRIFT_Y,
+          top: -DRIFT_Y,
+          width: 1080 + DRIFT_X * 2,
+          height: 1920 + DRIFT_Y * 2,
+          transform: `translate3d(${(-DRIFT_X / 2 + d * DRIFT_X).toFixed(2)}px, ${(
+            -DRIFT_Y / 2 +
+            d * DRIFT_Y
+          ).toFixed(2)}px, 0)`,
+        }}
+      />
       {specks ? (
         <div
           style={{
@@ -81,7 +114,7 @@ export const World: React.FC<{
         />
       ) : null}
       {children}
-      {grain ? <Grain tile="grain-1" opacity={tone === "dark" ? 0.22 : 0.18} /> : null}
+      {grain ? <Grain opacity={tone === "dark" ? 0.2 : 0.16} /> : null}
     </AbsoluteFill>
   );
 };
@@ -142,7 +175,12 @@ export const Specks: React.FC<{ count?: number; tone: "dark" | "light" }> = ({
   </AbsoluteFill>
 );
 
-export const Dust: React.FC<{ local: number; at: number }> = ({ local, at }) => {
+export const Dust: React.FC<{ local: number; at: number; x?: number; y?: number }> = ({
+  local,
+  at,
+  x = 540,
+  y = 1420,
+}) => {
   const p = interpolate(local, [at, at + 14], [0, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",

@@ -357,31 +357,73 @@ export const GlintStar: React.FC<{
 };
 
 /** The world flips black to white: iris opening from the toe. */
+/**
+ * The white world grows out of the shoe's own silhouette, not out of a circle at the toe:
+ * the world whitens *because* the shoe came clean. The mask holds the shoe image scaled up
+ * from 1x to 8x around its own centre, so its outline sweeps across the frame as the
+ * boundary of the flip.
+ */
 export const IrisReveal: React.FC<{
   at: number;
   duration?: number;
-  cx?: number;
-  cy?: number;
+  place: Placement;
+  state?: "dirty" | "clean";
   frameOverride?: number;
   children?: React.ReactNode;
-}> = ({ at, duration = 45, cx = 820, cy = 1020, frameOverride, children }) => {
+}> = ({ at, duration = 34, state = "clean", frameOverride, children }) => {
   const frame = useCurrentFrame();
   const f = frameOverride ?? frame;
-  const p = interpolate(f, [at, at + duration], [0, 1], {
-    easing: EASE.move,
+  // The world whitens because the shoe came clean: five broad bands sweep outward from the
+  // shoe's side of the frame, the same gesture as the scrub that just happened. Built from
+  // clip-path bands, never from an SVG <mask> reference: Chromium ignores those (see the note
+  // on BrushReveal above), which is exactly how the first version of this rendered nothing.
+  const W = 1080 + 60;
+  const H = 1920 + 60;
+  const starts = [0, 3, 6, 9, 12];
+  const bands = starts.map((off, i) => {
+    const p = interpolate(f, [at + off, at + off + 18], [0, 1], {
+      easing: EASE.move,
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    });
+    if (p <= 0) return null;
+    const bw = 300;
+    const cx = -bw + p * (W + 2 * bw);
+    const lean = 180 + i * 40;
+    const poly = [
+      [cx - bw / 2 - lean, -30],
+      [cx + bw / 2 - lean, -30],
+      [cx + bw / 2 + lean, H],
+      [cx - bw / 2 + lean, H],
+    ]
+      .map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`)
+      .join(", ");
+    return (
+      <div
+        key={`flood-${i}`}
+        style={{
+          position: "absolute",
+          left: -30,
+          top: -30,
+          width: W,
+          height: H,
+          backgroundColor: PAPER,
+          clipPath: `polygon(${poly})`,
+        }}
+      />
+    );
+  });
+  const grow = interpolate(f, [at, at + duration], [0, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
-  const r = p * 2400;
   return (
-    <AbsoluteFill
-      style={{
-        backgroundColor: PAPER,
-        clipPath: `circle(${r}px at ${cx}px ${cy}px)`,
-      }}
-    >
-      {children}
-    </AbsoluteFill>
+    <>
+      <AbsoluteFill style={{ pointerEvents: "none" }}>{bands}</AbsoluteFill>
+      <AbsoluteFill style={{ pointerEvents: "none", opacity: grow > 0.4 ? 1 : 0 }}>
+        {children}
+      </AbsoluteFill>
+    </>
   );
 };
 
@@ -390,4 +432,102 @@ export const useEntrySpring = (local: number, from = 1.3) => {
   const { fps } = useVideoConfig();
   const p = spring({ frame: local, fps, config: { damping: 14, stiffness: 120, mass: 1 } });
   return interpolate(p, [0, 1], [from, 1]);
+};
+
+/**
+ * The shoe's contact with its ground.
+ *
+ * On the paper world that is a soft cast shadow; on the ink world a dark shadow cannot read
+ * against #0E0E0E at all, so the shoe instead gets a pool of lamp light on the surface. Both
+ * PNGs are baked from the shoe's own alpha (assets/ground/build_ground.py) and are drawn at
+ * the shoe's placement, so they follow every scale and rotation.
+ */
+export const ShoeShadow: React.FC<{
+  state: "dirty" | "clean";
+  tone: "dark" | "light";
+  place: Placement;
+  at?: number;
+}> = ({ state, tone, place, at }) => {
+  const frame = useCurrentFrame();
+  const h = (SHOE_H / SHOE_W) * place.width;
+  const visible = at === undefined || frame >= at;
+  return (
+    <Img
+      src={staticFile(`shoe/${FILE[state]}-${tone === "dark" ? "pool" : "shadow"}.png`)}
+      style={{
+        position: "absolute",
+        left: place.x,
+        top: place.y + (place.yOffset ?? 0),
+        width: place.width,
+        height: h,
+        transform: `rotate(${place.rotate ?? 0}deg) scale(${place.scale ?? 1})`,
+        opacity: visible ? (tone === "dark" ? 0.95 : 0.8) : 0,
+        pointerEvents: "none",
+      }}
+    />
+  );
+};
+
+/**
+ * The light catching the clean shoe: a soft band travelling across it, clipped to the shoe's
+ * own silhouette. This is the finish that says "washed", and it is what the pack means by the
+ * glint, spent once, after the rinse.
+ */
+export const SpecularSweep: React.FC<{
+  place: Placement;
+  at: number;
+  duration?: number;
+  state?: "dirty" | "clean";
+  tone?: "dark" | "light";
+  strength?: number;
+}> = ({ place, at, duration = 24, state = "clean", tone = "dark", strength = 1.45 }) => {
+  const frame = useCurrentFrame();
+  const p = interpolate(frame, [at, at + duration], [0, 1], {
+    easing: EASE.move,
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  if (p <= 0 || p >= 1) return null; // spent once, after the rinse, then gone
+  const h = (SHOE_H / SHOE_W) * place.width;
+  const w = place.width;
+  const bw = w * 0.34;
+  const cx = -bw + p * (w + 2 * bw);
+  const lean = h * 0.55;
+  // A brighter copy of the shoe's own pixels inside a moving band: the highlight follows the
+  // silhouette exactly, which a rectangle of light could not do. clip-path, not <mask>.
+  const poly = [
+    [cx - bw / 2 - lean, -20],
+    [cx + bw / 2 - lean, -20],
+    [cx + bw / 2 + lean, h + 20],
+    [cx - bw / 2 + lean, h + 20],
+  ]
+    .map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`)
+    .join(", ");
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: place.x,
+        top: place.y + (place.yOffset ?? 0),
+        width: w,
+        height: h,
+        transform: `rotate(${place.rotate ?? 0}deg) scale(${place.scale ?? 1})`,
+        pointerEvents: "none",
+      }}
+    >
+      <div style={{ position: "absolute", inset: 0, clipPath: `polygon(${poly})` }}>
+        <Img
+          src={staticFile(shoeFile(state, tone))}
+          style={{
+            position: "absolute",
+            left: 0,
+            top: 0,
+            width: w,
+            height: h,
+            filter: `brightness(${strength}) saturate(1.06)`,
+          }}
+        />
+      </div>
+    </div>
+  );
 };
