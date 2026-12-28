@@ -91,15 +91,37 @@ const HOOKS: Record<string, { lines: string[]; vo: string }> = {
  * scraps, which read as flung cards no matter how they were drawn - dust is what heavy shoes
  * actually knock off a dry sheet.
  */
-/** Torn sheet outlines: mostly straight edges with a few notches, the way paper actually tears.
- *  A many-pointed blob reads as a speech bubble, not as paper. */
-const TEARS = [
-  "polygon(0% 0%, 28% 2%, 50% 0%, 74% 3%, 100% 0%, 98% 24%, 100% 46%, 97% 68%, 100% 100%, 72% 97%, 46% 100%, 22% 98%, 0% 100%, 3% 72%, 0% 48%, 2% 22%)",
-  "polygon(0% 2%, 24% 0%, 48% 3%, 70% 0%, 100% 2%, 99% 30%, 96% 52%, 100% 76%, 98% 100%, 66% 96%, 38% 100%, 14% 97%, 0% 99%, 4% 70%, 0% 44%, 3% 20%)",
-  // torn clean across: a sheet ripped in half diagonally
-  "polygon(0% 0%, 100% 0%, 100% 58%, 80% 70%, 62% 84%, 42% 93%, 20% 100%, 0% 100%)",
-  "polygon(0% 6%, 20% 0%, 44% 4%, 68% 0%, 100% 5%, 97% 40%, 100% 100%, 54% 96%, 26% 100%, 0% 94%, 4% 52%)",
-];
+/**
+ * A torn paper edge, as an SVG path.
+ *
+ * Paper does not tear in sixteen straight segments. The break runs with many small ripples and
+ * the occasional longer rip, and it is that high-frequency irregularity - not the overall
+ * silhouette - that makes an edge read as torn fibre instead of a polygon. This walks every edge
+ * in ~26 px steps and offsets each step, so each card gets a few hundred points.
+ */
+const hash01 = (s: string): number => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) % 100000) / 100000;
+};
+
+const tornPath = (w: number, h: number, seed: string, step = 19, amp = 13): string => {
+  const rip = (i: number, salt: string) =>
+    hash01(`${seed}-rip-${salt}-${i}`) > 0.84
+      ? (hash01(`${seed}-ripdir-${salt}-${i}`) - 0.5) * 2.8 * amp
+      : 0;
+  const jit = (i: number, salt: string) =>
+    (hash01(`${seed}-${salt}-${i}`) - 0.5) * 2 * amp + rip(i, salt);
+  const pts: Array<[number, number]> = [];
+  for (let x = 0; x <= w; x += step) pts.push([x, jit(x, "t")]);
+  for (let y = step; y <= h; y += step) pts.push([w + jit(y, "r"), y]);
+  for (let x = w; x >= 0; x -= step) pts.push([x, h + jit(x, "b")]);
+  for (let y = h - step; y >= 0; y -= step) pts.push([jit(y, "l"), y]);
+  return `path("M ${pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(" L ")} Z")`;
+};
 
 /** The dust grains: position, reach, size, arc height and delay, all deterministic. */
 const GRAINS = new Array(34).fill(0).map((_, i) => ({
@@ -359,10 +381,10 @@ const PAIN = ["KERJA SAMPAI MALAM.", "KULIAH NUMPUK."];
  *  excuses are scrawled on whatever paper is at hand. Cards are large on purpose - this beat has
  *  nothing else on screen except paper, so the paper has to hold the frame. */
 const EXCUSES = [
-  // the pile overlaps in the middle, so each slip keeps its text in the band that stays exposed:
-  // the first one writes near its top, the second near its bottom
-  { x: 58, y: 330, w: 964, h: 720, rot: -3.4, tear: 0, at: "slap1", align: "flex-start" as const },
-  { x: 70, y: 690, w: 940, h: 730, rot: 2.6, tear: 3, at: "slap2", align: "flex-end" as const },
+  // both texts sit dead centre in their own sheet. The pile overlaps only in the band below the
+  // first sheet's text, and together the two slips fill the usable area (y 290-1440).
+  { x: 52, y: 290, w: 976, h: 620, rot: -3.4, at: "slap1", tear: tornPath(976, 620, "ex1") },
+  { x: 64, y: 760, w: 952, h: 680, rot: 2.6, at: "slap2", tear: tornPath(952, 680, "ex2") },
 ];
 
 const TornCard: React.FC<{
@@ -373,9 +395,8 @@ const TornCard: React.FC<{
   h: number;
   rot: number;
   tear: string;
-  align?: "flex-start" | "center" | "flex-end";
   children: React.ReactNode;
-}> = ({ at, x, y, w, h, rot, tear, align = "center", children }) => {
+}> = ({ at, x, y, w, h, rot, tear, children }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const p = spring({ frame: frame - at, fps, config: SPRING.sticker });
@@ -417,9 +438,9 @@ const TornCard: React.FC<{
           border: `11px solid ${INK}`,
           clipPath: tear,
           display: "flex",
-          alignItems: align,
+          alignItems: "center",
           justifyContent: "center",
-          padding: align === "flex-start" ? "90px 62px 0" : align === "flex-end" ? "0 62px 120px" : "0 62px",
+          padding: "0 62px",
           boxSizing: "border-box",
           textAlign: "center",
           fontFamily: FONT_STACK.display,
@@ -612,8 +633,7 @@ export const B2Pain: React.FC = () => {
             w={c.w}
             h={c.h}
             rot={c.rot}
-            tear={TEARS[c.tear]}
-            align={c.align}
+            tear={c.tear}
           >
             {PAIN[i]}
           </TornCard>
