@@ -146,7 +146,7 @@ export const SCENES: SceneDef[] = [
       rinse: 66, // 16.70
       hitstop: 96, // 17.70, on "manis."
       glint: 100, // 17.83
-      iris: 106, // 18.03 -> the white world lands just before "Bersih lagi" (18.82)
+      iris: 98, // 17.77 -> the white front completes at local 118, well before the scene ends
     },
   },
   {

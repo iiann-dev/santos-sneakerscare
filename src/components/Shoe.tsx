@@ -373,31 +373,42 @@ export const IrisReveal: React.FC<{
 }> = ({ at, duration = 34, state = "clean", frameOverride, children }) => {
   const frame = useCurrentFrame();
   const f = frameOverride ?? frame;
-  // The world whitens because the shoe came clean: five broad bands sweep outward from the
-  // shoe's side of the frame, the same gesture as the scrub that just happened. Built from
-  // clip-path bands, never from an SVG <mask> reference: Chromium ignores those (see the note
-  // on BrushReveal above), which is exactly how the first version of this rendered nothing.
+  // The white grows OUT of the shoe: five wedges widen away from the shoe's position, three to the
+  // right and two to the left, each with its own slant so the front is ragged. Every wedge is a
+  // region that only grows. An earlier version moved a fixed-width band across the frame, which
+  // painted a stripe and then erased it behind itself, so the world never actually went white -
+  // measured on the delivered file, mean luma only reached 134 of a possible 230.
   const W = 1080 + 60;
   const H = 1920 + 60;
-  const starts = [0, 3, 6, 9, 12];
-  const bands = starts.map((off, i) => {
-    const p = interpolate(f, [at + off, at + off + 18], [0, 1], {
+  const wedges = [
+    { dir: 1, off: 0, lean: 220 },
+    { dir: 1, off: 2, lean: 300 },
+    { dir: 1, off: 4, lean: 170 },
+    { dir: -1, off: 1, lean: 250 },
+    { dir: -1, off: 3, lean: 190 },
+  ];
+  const bands = wedges.map((b, i) => {
+    const p = interpolate(f, [at + b.off, at + b.off + 16], [0, 1], {
       easing: EASE.move,
       extrapolateLeft: "clamp",
       extrapolateRight: "clamp",
     });
     if (p <= 0) return null;
-    const bw = 300;
-    const cx = -bw + p * (W + 2 * bw);
-    const lean = 180 + i * 40;
-    const poly = [
-      [cx - bw / 2 - lean, -30],
-      [cx + bw / 2 - lean, -30],
-      [cx + bw / 2 + lean, H],
-      [cx - bw / 2 + lean, H],
-    ]
-      .map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`)
-      .join(", ");
+    const x1 = 540 + b.dir * p * 1020;
+    const poly =
+      b.dir === 1
+        ? [
+            [540, -30],
+            [x1 + b.lean, -30],
+            [x1 - b.lean, H],
+            [540, H],
+          ]
+        : [
+            [540, -30],
+            [x1 - b.lean, -30],
+            [x1 + b.lean, H],
+            [540, H],
+          ];
     return (
       <div
         key={`flood-${i}`}
@@ -408,7 +419,9 @@ export const IrisReveal: React.FC<{
           width: W,
           height: H,
           backgroundColor: PAPER,
-          clipPath: `polygon(${poly})`,
+          clipPath: `polygon(${poly
+            .map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`)
+            .join(", ")})`,
         }}
       />
     );
