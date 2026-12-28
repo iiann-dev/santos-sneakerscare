@@ -94,10 +94,11 @@ const HOOKS: Record<string, { lines: string[]; vo: string }> = {
 /**
  * A torn paper edge, as an SVG path.
  *
- * Paper does not tear in sixteen straight segments. The break runs with many small ripples and
- * the occasional longer rip, and it is that high-frequency irregularity - not the overall
- * silhouette - that makes an edge read as torn fibre instead of a polygon. This walks every edge
- * in ~26 px steps and offsets each step, so each card gets a few hundred points.
+ * Paper does not tear in straight segments, and it does not tear evenly either: the depth of the
+ * tear changes point by point, with the occasional deeper rip and the odd bite where the sheet
+ * gave way. This walks each edge, gives every point its own depth, and lets ~1 in 5 points tear
+ * further - that irregularity is the whole read. No ink outline is drawn on top: the edge itself
+ * has to carry it.
  */
 const hash01 = (s: string): number => {
   let h = 2166136261;
@@ -108,18 +109,33 @@ const hash01 = (s: string): number => {
   return ((h >>> 0) % 100000) / 100000;
 };
 
-const tornPath = (w: number, h: number, seed: string, step = 19, amp = 13): string => {
-  const rip = (i: number, salt: string) =>
-    hash01(`${seed}-rip-${salt}-${i}`) > 0.84
-      ? (hash01(`${seed}-ripdir-${salt}-${i}`) - 0.5) * 2.8 * amp
-      : 0;
-  const jit = (i: number, salt: string) =>
-    (hash01(`${seed}-${salt}-${i}`) - 0.5) * 2 * amp + rip(i, salt);
-  const pts: Array<[number, number]> = [];
-  for (let x = 0; x <= w; x += step) pts.push([x, jit(x, "t")]);
-  for (let y = step; y <= h; y += step) pts.push([w + jit(y, "r"), y]);
-  for (let x = w; x >= 0; x -= step) pts.push([x, h + jit(x, "b")]);
-  for (let y = h - step; y >= 0; y -= step) pts.push([jit(y, "l"), y]);
+const tornPath = (w: number, h: number, seed: string, step = 9, amp = 6): string => {
+  const rnd = (salt: string, k: number) => hash01(`${seed}-${salt}-${k}`);
+  const walk = (len: number, salt: string): Array<[number, number]> => {
+    const out: Array<[number, number]> = [];
+    const n = Math.ceil(len / step);
+    const phase = rnd(`ph-${salt}`, 0) * Math.PI * 2;
+    for (let k = 0; k <= n; k++) {
+      const i = Math.min(len, k * step);
+      const t = i / len;
+      // three ingredients, because one of them alone never reads as paper:
+      // a slow wave (a torn edge is never straight), fine fibre jitter (the rag), and the
+      // occasional sharp V where the sheet actually gave way
+      const wave = Math.sin(t * Math.PI * 2.4 + phase) * amp * 1.7;
+      const fine = (rnd(`jit-${salt}`, k) - 0.5) * 2 * amp;
+      const notch =
+        rnd(`notch-${salt}`, k) > 0.9
+          ? (rnd(`notchdir-${salt}`, k) > 0.5 ? 1 : -1) * (14 + rnd(`notchd-${salt}`, k) * 30)
+          : 0;
+      out.push([i, wave + fine + notch]);
+    }
+    return out;
+  };
+  const top = walk(w, "t").map(([i, off]) => [i, off] as [number, number]);
+  const right = walk(h, "r").map(([i, off]) => [w + off, i] as [number, number]);
+  const bottom = walk(w, "b").map(([i, off]) => [w - i, h + off] as [number, number]);
+  const left = walk(h, "l").map(([i, off]) => [off, h - i] as [number, number]);
+  const pts = [...top, ...right.slice(1), ...bottom.slice(1), ...left.slice(1)];
   return `path("M ${pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(" L ")} Z")`;
 };
 
@@ -435,7 +451,6 @@ const TornCard: React.FC<{
           width: w,
           height: h,
           backgroundColor: V5,
-          border: `11px solid ${INK}`,
           clipPath: tear,
           display: "flex",
           alignItems: "center",
@@ -451,6 +466,19 @@ const TornCard: React.FC<{
       >
         {children}
       </div>
+      {/* a fold across the sheet: plain paper is too smooth to read as a handled sheet */}
+      <div
+        style={{
+          position: "absolute",
+          left: -40,
+          top: h * 0.42,
+          width: w + 80,
+          height: 5,
+          background: "linear-gradient(90deg, rgba(14,14,14,0) 0%, rgba(14,14,14,0.09) 40%, rgba(14,14,14,0) 100%)",
+          transform: `rotate(${rot < 0 ? -4 : 5}deg)`,
+          clipPath: tear,
+        }}
+      />
       <div
         style={{
           position: "absolute",
@@ -460,7 +488,7 @@ const TornCard: React.FC<{
           height: h,
           backgroundImage: "radial-gradient(circle, rgba(14,14,14,0.45) 2px, transparent 2.3px)",
           backgroundSize: "15px 15px",
-          opacity: 0.36,
+          opacity: 0.32,
           clipPath: tear,
         }}
       />
