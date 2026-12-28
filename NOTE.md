@@ -66,9 +66,14 @@ above the music-only windows, measured on the delivered mix.
    at speed it reads as one flood. Verified on the delivered file: mean luma climbs 34 → 84 → 165
    → **230** between 17.90 s and 18.20 s, i.e. the world is fully white 0.6 s before the line
    "Bersih lagi."
-4. **Caption density is a client choice.** The build carries three modes (`full`, `minimal`,
-   `off`); `minimal` is the default and the one delivered: a VO line only gets a caption when no
-   sticker or headline already says it.
+4. **The film now carries no captions at all.** The client asked for the small text out of B4, B5
+   and B8, and those were the only three lines that had no sticker or headline already saying them
+   (the other beats dropped their captions earlier for the same reason - the type already says it).
+   `minimal` therefore renders nothing today; `full` still exists behind the `captions` prop if the
+   lines are ever needed for sound-off viewers. The three lines are still spoken: "Kamu tinggal
+   duduk manis.", "Siap dipakai.", "Chat atau DM sekarang." If they are ever needed on screen, the
+   honest fix is to fold them into the design - a third line in the B5 headline block, a line above
+   the B8 stamp - not to bring the caption row back.
 
 ## How to rebuild
 
