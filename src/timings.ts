@@ -136,14 +136,15 @@ export const SCENES: SceneDef[] = [
       flash: 0,
       entry: 2,
       sticker: at(wordFrame("Kotornya"), B4), // 14.56
-      // five scrub strokes under "Kotornya ilang," (14.56 - 16.10)
+      // six scrub strokes under "Kotornya ilang," (14.56 - 16.10)
       stroke1: 5,
-      stroke2: 14,
-      stroke3: 23,
-      stroke4: 32,
-      stroke5: 41,
-      foam: 60, // 16.50, after the fifth stroke finishes (local 59)
-      rinse: 66, // 16.70
+      stroke2: 13,
+      stroke3: 21,
+      stroke4: 29,
+      stroke5: 37,
+      stroke6: 45,
+      foam: 64, // 16.63, after the sixth stroke finishes (local 63)
+      rinse: 70, // 16.83
       hitstop: 96, // 17.70, on "manis."
       glint: 100, // 17.83
       iris: 98, // 17.77 -> the white front completes at local 118, well before the scene ends
@@ -249,7 +250,7 @@ const orderedCues: Array<[string, string, string]> = [
   ["B2", "slap1", "slap2"],
   ["B2", "slap2", "slap3"],
   ["B4", "stroke1", "stroke2"],
-  ["B4", "stroke5", "foam"],
+  ["B4", "stroke6", "foam"],
   ["B4", "foam", "rinse"],
   ["B5", "before", "after"],
   ["B6", "countStart", "countEnd"],

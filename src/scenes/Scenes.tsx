@@ -754,20 +754,8 @@ export const B3Turn: React.FC = () => {
     fps,
     config: { damping: 14, stiffness: 90, mass: 1.2 },
   });
-  const sil = frame >= cue("B3", "silhouette");
   return (
     <World tone="dark">
-      {sil ? (
-        <>
-          <ShoeShadow state="clean" tone="dark" place={{ x: 240, y: 820, width: 620 }} />
-          <ShoePhoto
-            state="clean"
-            tone="dark"
-            place={{ x: 240, y: 820, width: 620 }}
-            style={{ filter: "brightness(0) invert(1)", opacity: 0.2 }}
-          />
-        </>
-      ) : null}
       <div
         style={{
           position: "absolute",
@@ -840,6 +828,7 @@ export const B4Money: React.FC = () => {
     cue("B4", "stroke3"),
     cue("B4", "stroke4"),
     cue("B4", "stroke5"),
+    cue("B4", "stroke6"),
   ];
   return (
     <World tone="dark">
@@ -872,23 +861,10 @@ export const B4Money: React.FC = () => {
         <ShoeShadow state="clean" tone="light" place={{ ...PLACE, scale: entry }} />
         <ShoePhoto state="clean" tone="light" place={{ ...PLACE, scale: entry }} />
       </IrisReveal>
-      {/* text sits above the flood, and the dark-world caption leaves as the white arrives so
-          it never turns into grey-on-white and never fights B5's own caption */}
+      {/* text sits above the flood; the client asked for no caption in this beat */}
       <Sticker x={130} y={300} rotate={-3} size={58} at={cue("B4", "sticker")}>
         KOTORNYA HILANG.
       </Sticker>
-      <div
-        style={{
-          opacity: interpolate(f, [cue("B4", "iris"), cue("B4", "iris") + 22], [1, 0], {
-            extrapolateLeft: "clamp",
-            extrapolateRight: "clamp",
-          }),
-        }}
-      >
-        <Cap tone="dark" carried={false}>
-          Kamu tinggal duduk manis.
-        </Cap>
-      </div>
     </World>
   );
 };
@@ -924,11 +900,8 @@ export const B5Result: React.FC = () => {
       <ShoePhoto state="dirty" tone="light" place={before} at={cue("B5", "before")} />
       <ShoeShadow state="clean" tone="light" place={after} at={cue("B5", "after")} />
       <ShoePhoto state="clean" tone="light" place={after} at={cue("B5", "after")} />
-      {/* no "real photo" annotation on screen: the photo is the proof, not a caption */}
-      {/* the headline already says BERSIH LAGI */}
-      <Cap tone="light" carried={false}>
-        Siap dipakai.
-      </Cap>
+      {/* no "real photo" annotation on screen: the photo is the proof, not a caption.
+          The client asked for no caption in this beat either. */}
     </World>
   );
 };
@@ -1143,7 +1116,8 @@ export const B7Local: React.FC = () => {
       <Note x={120} y={1170} rotate={-2}>
         Selesai +-3 hari
       </Note>
-      <Note x={540} y={1255} rotate={2}>
+      {/* x moved in from 540: at 42 px this line ran past the right edge of the frame */}
+      <Note x={392} y={1255} rotate={2}>
         Antar-jemput: sesuai jarak
       </Note>
       <Cap tone="light">Orang Blitar, orang Kediri, sepatunya kami urus.</Cap>
@@ -1309,10 +1283,7 @@ export const B8Cta: React.FC = () => {
       <Flap x={100} y={1010} w={780} rotate={-1.6} at={cue("B8", "buttons") + 4}>
         WA 0895-3364-44449
       </Flap>
-      {/* the VO line has no other carrier on screen, so it keeps its caption in minimal mode */}
-      <Cap tone="light" carried={false}>
-        Chat atau DM sekarang.
-      </Cap>
+      {/* the client asked for no caption in the ending */}
     </World>
   );
 };

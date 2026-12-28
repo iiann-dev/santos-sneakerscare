@@ -67,15 +67,22 @@ export const ShoePhoto: React.FC<{
 };
 
 /** Five diagonal strokes in shoe space (0..1) - the scrub travelling across the shoe. */
+/**
+ * Six parallel bands on a 230 px pitch, perpendicular to the sweep, thickness 282 px (52 px of
+ * overlap) so the union covers the whole silhouette. The previous set was hand-placed and only
+ * swept a corridor across the lower left, which left the top of the shoe dirty.
+ * Geometry is derived in scripts/brush-geometry.py, which also checks all four box corners.
+ */
 const STROKES: Array<[number, number, number, number]> = [
-  [0.06, 0.74, 0.36, 0.56],
-  [0.28, 0.82, 0.60, 0.54],
-  [0.46, 0.84, 0.78, 0.52],
-  [0.12, 0.92, 0.44, 0.74],
-  [0.50, 0.94, 0.88, 0.68],
+  [-0.46, 0.6, 0.64, -0.66],
+  [-0.3, 0.83, 0.81, -0.43],
+  [-0.13, 1.05, 0.97, -0.2],
+  [0.03, 1.28, 1.13, 0.03],
+  [0.19, 1.51, 1.3, 0.25],
+  [0.36, 1.74, 1.46, 0.48],
 ];
 
-const STROKE_W = 0.26;
+const STROKE_W = 0.3;
 
 /**
  * Dirty-to-clean reveal.
