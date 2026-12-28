@@ -109,14 +109,16 @@ const hash01 = (s: string): number => {
   return ((h >>> 0) % 100000) / 100000;
 };
 
-const tornPath = (w: number, h: number, seed: string, step = 9, amp = 6): string => {
+const tornPath = (w: number, h: number, seed: string, step = 9, amp = 5): string => {
   const rnd = (salt: string, k: number) => hash01(`${seed}-${salt}-${k}`);
   const walk = (len: number, salt: string): Array<[number, number]> => {
     const out: Array<[number, number]> = [];
     const n = Math.ceil(len / step);
     const phase = rnd(`ph-${salt}`, 0) * Math.PI * 2;
     for (let k = 0; k <= n; k++) {
-      const i = Math.min(len, k * step);
+      // the sampling itself is jittered: evenly spaced points produce evenly spaced teeth, which
+      // reads as a saw blade however much noise is added on top of it
+      const i = Math.min(len, k * step + (rnd(`sp-${salt}`, k) - 0.5) * step * 0.9);
       const t = i / len;
       // three ingredients, because one of them alone never reads as paper:
       // a slow wave (a torn edge is never straight), fine fibre jitter (the rag), and the
@@ -124,8 +126,8 @@ const tornPath = (w: number, h: number, seed: string, step = 9, amp = 6): string
       const wave = Math.sin(t * Math.PI * 2.4 + phase) * amp * 1.7;
       const fine = (rnd(`jit-${salt}`, k) - 0.5) * 2 * amp;
       const notch =
-        rnd(`notch-${salt}`, k) > 0.9
-          ? (rnd(`notchdir-${salt}`, k) > 0.5 ? 1 : -1) * (14 + rnd(`notchd-${salt}`, k) * 30)
+        rnd(`notch-${salt}`, k) > 0.93
+          ? (rnd(`notchdir-${salt}`, k) > 0.5 ? 1 : -1) * (10 + rnd(`notchd-${salt}`, k) * 26)
           : 0;
       out.push([i, wave + fine + notch]);
     }
@@ -399,8 +401,42 @@ const PAIN = ["KERJA SAMPAI MALAM.", "KULIAH NUMPUK."];
 const EXCUSES = [
   // both texts sit dead centre in their own sheet. The pile overlaps only in the band below the
   // first sheet's text, and together the two slips fill the usable area (y 290-1440).
-  { x: 52, y: 290, w: 976, h: 620, rot: -3.4, at: "slap1", tear: tornPath(976, 620, "ex1") },
-  { x: 64, y: 760, w: 952, h: 680, rot: 2.6, at: "slap2", tear: tornPath(952, 680, "ex2") },
+  //
+  // The stack reads through three things, not one: the upper sheet is a touch brighter (the
+  // sheet underneath catches less light), and it drops a wide multi-shard shadow that falls
+  // across the lower sheet, with a tight dark line where the two meet.
+  {
+    x: 52,
+    y: 290,
+    w: 976,
+    h: 620,
+    rot: -3.4,
+    at: "slap1",
+    tear: tornPath(976, 620, "ex1"),
+    paper: "#E2E2E2",
+    shadow: [
+      [7, 9, 0.42],
+      [14, 18, 0.18],
+    ] as Array<[number, number, number]>,
+  },
+  {
+    x: 64,
+    y: 760,
+    w: 952,
+    h: 680,
+    rot: 2.6,
+    at: "slap2",
+    tear: tornPath(952, 680, "ex2"),
+    paper: "#EDEDED",
+    // the contact shadow goes UP-LEFT, not down-right: the upper sheet is the one lying on the
+    // sheet below it, so its shadow lands along its own top edge, on the paper underneath. A
+    // down-right shadow would fall on the sheet's own body and be invisible.
+    shadow: [
+      [-2, -4, 0.5],
+      [-5, -9, 0.28],
+      [-10, -16, 0.14],
+    ] as Array<[number, number, number]>,
+  },
 ];
 
 const TornCard: React.FC<{
@@ -411,8 +447,10 @@ const TornCard: React.FC<{
   h: number;
   rot: number;
   tear: string;
+  paper?: string;
+  shadow?: Array<[number, number, number]>;
   children: React.ReactNode;
-}> = ({ at, x, y, w, h, rot, tear, children }) => {
+}> = ({ at, x, y, w, h, rot, tear, paper = V5, shadow = [[8, 10, 0.45]], children }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const p = spring({ frame: frame - at, fps, config: SPRING.sticker });
@@ -431,18 +469,23 @@ const TornCard: React.FC<{
         opacity: frame >= at ? 1 : 0,
       }}
     >
-      <div
-        style={{
-          position: "absolute",
-          left: 13,
-          top: 15,
-          width: w,
-          height: h,
-          backgroundColor: "#050505",
-          opacity: 0.55,
-          clipPath: tear,
-        }}
-      />
+      {/* the drop shadow: several offset copies of the same torn silhouette at falling opacity
+          fake a soft shadow without a per-frame blur on a large layer */}
+      {shadow.map(([ox, oy, op], i) => (
+        <div
+          key={`sh-${i}`}
+          style={{
+            position: "absolute",
+            left: ox,
+            top: oy,
+            width: w,
+            height: h,
+            backgroundColor: "#050505",
+            opacity: op,
+            clipPath: tear,
+          }}
+        />
+      ))}
       <div
         style={{
           position: "absolute",
@@ -450,7 +493,7 @@ const TornCard: React.FC<{
           top: 0,
           width: w,
           height: h,
-          backgroundColor: V5,
+          backgroundColor: paper,
           clipPath: tear,
           display: "flex",
           alignItems: "center",
@@ -662,6 +705,8 @@ export const B2Pain: React.FC = () => {
             h={c.h}
             rot={c.rot}
             tear={c.tear}
+            paper={c.paper}
+            shadow={c.shadow}
           >
             {PAIN[i]}
           </TornCard>
