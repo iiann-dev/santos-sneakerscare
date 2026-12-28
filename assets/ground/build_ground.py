@@ -109,42 +109,47 @@ for state in ("kotor", "bersih"):
     alpha = src.split()[3]
     w, h = src.size
 
-    # contact shadow for the paper world: the silhouette, blurred and pushed down-right
+    # contact shadow for the paper world: the silhouette, blurred and pushed down-right. The
+    # silhouette is scaled in a little first so the blur and the offset stay inside the canvas -
+    # otherwise the shadow is cut off at the image edge and reads as a hard rectangle.
     sh = Image.new("L", (w, h), 0)
-    sh.paste(alpha, (0, 0))
-    sh = sh.filter(ImageFilter.GaussianBlur(26))
+    inset = alpha.resize((int(w * 0.94), int(h * 0.94)), Image.LANCZOS)
+    sh.paste(inset, ((w - inset.size[0]) // 2, (h - inset.size[1]) // 2))
+    sh = sh.filter(ImageFilter.GaussianBlur(22))
     sh = sh.point(lambda v: int(v * 0.55))
-    sh = sh.transform((w, h), Image.AFFINE, (1, 0, 16, 0, 1, 26), resample=Image.BICUBIC)
+    sh = sh.transform((w, h), Image.AFFINE, (1, 0, 10, 0, 1, 16), resample=Image.BICUBIC)
     shadow = Image.merge(
         "RGBA",
         (Image.new("L", (w, h), 12), Image.new("L", (w, h), 12), Image.new("L", (w, h), 12), sh),
     )
     shadow.save(PUB / f"shoe/{state}-shadow.png")
 
-    # light pool for the ink world: the lamp catching the surface under the shoe
-    pool = np.zeros((h, w), dtype=np.float32)
+    # light pool for the ink world. The gradient must reach zero INSIDE the canvas: a radial that
+    # is still bright where the image ends gets clipped and paints a rectangle around the shoe.
     pyy, pxx = np.mgrid[0:h, 0:w].astype(np.float32)
     mask = np.asarray(alpha, dtype=np.float32) / 255.0
-    pool += np.clip(1.0 - np.sqrt((pxx - w * 0.5) ** 2 + (pyy - h * 0.62) ** 2) / (w * 0.62), 0, 1) ** 1.8
-    pool *= 1.0 - 0.35 * mask  # the shoe occludes part of its own pool
-    pa = Image.fromarray((np.clip(pool, 0, 1) * 90).astype(np.uint8), mode="L").filter(
-        ImageFilter.GaussianBlur(40)
+    dx = (pxx - w * 0.5) / (w * 0.46)
+    dy = (pyy - h * 0.62) / (h * 0.46)
+    pool = np.clip(1.0 - np.sqrt(dx * dx + dy * dy), 0, 1) ** 1.35
+    pool *= 1.0 - 0.2 * mask  # the shoe occludes part of its own pool
+    pa = Image.fromarray((np.clip(pool, 0, 1) * 30).astype(np.uint8), mode="L").filter(
+        ImageFilter.GaussianBlur(70)
     )
     Image.merge(
         "RGBA",
         (Image.new("L", (w, h), 255), Image.new("L", (w, h), 255), Image.new("L", (w, h), 255), pa),
     ).save(PUB / f"shoe/{state}-pool.png")
 
-    # sticker backing: the silhouette dilated and filled with the paper colour, so the photo can
-    # sit ON TOP of type without the letters running into the shoe. This is what makes "text
-    # behind the object" legible instead of muddy: it is how a real die-cut sticker behaves.
-    halo_a = alpha.filter(ImageFilter.GaussianBlur(16)).point(lambda v: 255 if v > 96 else 0)
+    # sticker backing: the silhouette dilated by a hair and filled with the world's outline
+    # colour, so the photo can sit ON type without the letters running into the shoe. Kept thin
+    # on purpose: a fat paper margin around the shoe read as an unnatural glow.
+    halo_a = alpha.filter(ImageFilter.GaussianBlur(8)).point(lambda v: 255 if v > 128 else 0)
     Image.merge(
         "RGBA",
         (
-            Image.new("L", (w, h), 232),
-            Image.new("L", (w, h), 232),
-            Image.new("L", (w, h), 232),
+            Image.new("L", (w, h), 237),
+            Image.new("L", (w, h), 237),
+            Image.new("L", (w, h), 237),
             halo_a,
         ),
     ).save(PUB / f"shoe/{state}-halo.png")

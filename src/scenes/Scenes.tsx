@@ -86,24 +86,19 @@ const HOOKS: Record<string, { lines: string[]; vo: string }> = {
 /**
  * The landing, designed.
  *
- * Two printed shockwave rings run out across the sheet from the contact point, and torn flyer
- * scraps are thrown: each one is an irregular polygon with an ink edge, tumbling, with a
- * three-frame streak behind it while it travels. The earlier version of this was three neat
- * white rectangles, which read as placeholder boxes rather than a thrown sheet.
+ * A contact flash, two shockwave rings and a spreading cloud of dust: grains spray out and arc
+ * over, fibres keep falling after the grains have gone. An earlier version threw torn paper
+ * scraps, which read as flung cards no matter how they were drawn - dust is what heavy shoes
+ * actually knock off a dry sheet.
  */
-/** Four distinct torn outlines: one shape repeated would read as a rectangle again. */
-const TEARS = [
-  "polygon(0% 14%, 30% 0%, 66% 6%, 100% 24%, 94% 62%, 100% 88%, 58% 100%, 20% 90%, 6% 66%)",
-  "polygon(0% 30%, 22% 4%, 58% 14%, 88% 0%, 100% 40%, 82% 78%, 96% 100%, 44% 86%, 12% 96%, 0% 62%)",
-  "polygon(2% 22%, 26% 6%, 52% 18%, 78% 0%, 100% 34%, 84% 66%, 100% 94%, 60% 82%, 34% 100%, 8% 74%)",
-  "polygon(0% 8%, 40% 0%, 74% 12%, 100% 6%, 92% 44%, 100% 72%, 68% 100%, 36% 88%, 4% 96%)",
-];
-const SCRAPS = [
-  { dx: -470, dy: -40, rot: -34, w: 196, h: 142, delay: 0 },
-  { dx: 340, dy: -190, rot: 22, w: 150, h: 112, delay: 2 },
-  { dx: -190, dy: -275, rot: 14, w: 122, h: 96, delay: 4 },
-  { dx: 470, dy: 70, rot: -18, w: 172, h: 124, delay: 6 },
-];
+/** The dust grains: position, reach, size, arc height and delay, all deterministic. */
+const GRAINS = new Array(34).fill(0).map((_, i) => ({
+  a: (i / 34) * Math.PI * 2 + (i % 5) * 0.13,
+  dist: 130 + ((i * 47) % 320),
+  r: 6 + ((i * 17) % 20),
+  rise: 40 + ((i * 29) % 150),
+  delay: (i % 6) * 1.3,
+}));
 
 const Impact: React.FC<{ at: number }> = ({ at }) => {
   const frame = useCurrentFrame();
@@ -156,101 +151,98 @@ const Impact: React.FC<{ at: number }> = ({ at }) => {
           />
         );
       })}
-      {SCRAPS.map((s, i) => {
-        const tear = TEARS[i % TEARS.length];
-        const p = interpolate(frame, [at + s.delay, at + s.delay + 20], [0, 1], {
+      {/* the dust: it is what a heavy pair of shoes knocks off a dry sheet. Grains spray out
+          and arc over, a cloud blooms and thins, and a few fibres keep falling after the grains
+          have gone - no paper scraps, which read as flung cards no matter how they are drawn. */}
+      {[0, 4].map((d) => {
+        const p = interpolate(frame, [at + d, at + d + 28], [0, 1], {
           easing: EASE.move,
           extrapolateLeft: "clamp",
           extrapolateRight: "clamp",
         });
         if (p <= 0) return null;
-        const x = 540 + s.dx * p;
-        const y = 1258 + s.dy * p - 70 * (1 - p);
-        const streak = Math.max(0, 1 - p * 6);
+        const r = 110 + p * (d === 0 ? 560 : 400);
         return (
-          <React.Fragment key={`scrap-${i}`}>
-            {streak > 0.02 ? (
-              <div
-                style={{
-                  position: "absolute",
-                  left: x - s.w / 2,
-                  top: y - s.h / 2,
-                  width: s.w,
-                  height: s.h,
-                  backgroundColor: V5,
-                  opacity: streak * 0.3,
-                  clipPath: tear,
-                  transform: `rotate(${s.rot * p}deg) scale(${1 + streak * 0.9}, ${1 - streak * 0.25})`,
-                }}
-              />
-            ) : null}
-            {/* an offset ink copy lifts the scrap off the sheet: clip-path would eat a
-                box-shadow, so the shadow is drawn as its own shard */}
-            <div
-              style={{
-                position: "absolute",
-                left: x - s.w / 2 + 11,
-                top: y - s.h / 2 + 13,
-                width: s.w,
-                height: s.h,
-                backgroundColor: "#050505",
-                opacity: 0.55 * (1 - p),
-                clipPath: tear,
-                transform: `rotate(${s.rot * p}deg)`,
-              }}
-            />
-            <div
-              style={{
-                position: "absolute",
-                left: x - s.w / 2,
-                top: y - s.h / 2,
-                width: s.w,
-                height: s.h,
-                backgroundColor: V5,
-                border: `9px solid ${INK}`,
-                clipPath: tear,
-                transform: `rotate(${s.rot * p}deg)`,
-                opacity: interpolate(p, [0, 0.7, 1], [1, 1, 0], {
-                  extrapolateLeft: "clamp",
-                  extrapolateRight: "clamp",
-                }),
-              }}
-            >
-              {/* it is a torn piece of the flyer, so it carries print: a halftone screen reads as
-                  paper, a blank white quad reads as a placeholder */}
-              <div
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  backgroundImage: "radial-gradient(circle, rgba(14,14,14,0.55) 2px, transparent 2.3px)",
-                  backgroundSize: "13px 13px",
-                  opacity: 0.55,
-                }}
-              />
-              <div
-                style={{
-                  position: "absolute",
-                  left: "14%",
-                  top: "34%",
-                  width: "62%",
-                  height: 9,
-                  backgroundColor: INK,
-                  opacity: 0.5,
-                }}
-              />
-              <div
-                style={{
-                  position: "absolute",
-                  left: "14%",
-                  top: "52%",
-                  width: "38%",
-                  height: 9,
-                  backgroundColor: INK,
-                  opacity: 0.35,
-                }}
-              />
-            </div>
-          </React.Fragment>
+          <div
+            key={`cloud-${d}`}
+            style={{
+              position: "absolute",
+              left: 540 - r,
+              top: 1258 - r * 0.34,
+              width: r * 2,
+              height: r * 0.7,
+              borderRadius: "50%",
+              background:
+                "radial-gradient(closest-side, rgba(214,214,214,0.5), rgba(214,214,214,0))",
+              opacity: (1 - p) * 0.95,
+            }}
+          />
+        );
+      })}
+      {/* the contact flash: three frames of ground answering the weight */}
+      <div
+        style={{
+          position: "absolute",
+          left: 540 - 300,
+          top: 1258 - 60,
+          width: 600,
+          height: 120,
+          borderRadius: "50%",
+          background: "radial-gradient(closest-side, rgba(237,237,237,0.55), rgba(237,237,237,0))",
+          opacity: interpolate(frame, [at, at + 7], [0.9, 0], {
+            extrapolateLeft: "clamp",
+            extrapolateRight: "clamp",
+          }),
+        }}
+      />
+      {GRAINS.map((g, i) => {
+        const p = interpolate(frame, [at + g.delay, at + g.delay + 34], [0, 1], {
+          easing: EASE.move,
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+        });
+        if (p <= 0) return null;
+        const x = 540 + Math.cos(g.a) * g.dist * p;
+        // they arc up, then settle back toward the sheet
+        const y = 1258 - g.rise * Math.sin(Math.min(p * 1.1, 1) * Math.PI) + 18 * p;
+        return (
+          <div
+            key={`grain-${i}`}
+            style={{
+              position: "absolute",
+              left: x - g.r / 2,
+              top: y - g.r / 2,
+              width: g.r,
+              height: g.r * (0.7 + (i % 3) * 0.2),
+              borderRadius: g.r * 0.3,
+              backgroundColor: i % 4 === 0 ? V5 : V4,
+              opacity: (1 - p) * (0.5 + (i % 3) * 0.16),
+              transform: `rotate(${g.a * 40 * p}deg) scale(${0.7 + p * 0.7})`,
+            }}
+          />
+        );
+      })}
+      {new Array(9).fill(0).map((_, i) => {
+        const p = interpolate(frame, [at + 7 + i, at + 7 + i + 44], [0, 1], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+        });
+        if (p <= 0) return null;
+        const x = 540 + (i - 4) * 96 * (0.35 + p * 0.65);
+        return (
+          <div
+            key={`lint-${i}`}
+            style={{
+              position: "absolute",
+              left: x,
+              top: 1258 - 30 + p * (40 + (i % 3) * 34),
+              width: 14 + (i % 4) * 8,
+              height: 2.6,
+              backgroundColor: V4,
+              opacity: (1 - p) * 0.45,
+              transform: `rotate(${(i % 2 ? 1 : -1) * (18 + p * 96)}deg)`,
+            }}
+          />
         );
       })}
     </AbsoluteFill>
@@ -294,8 +286,8 @@ export const B1Hook: React.FC<{ hook?: "A" | "B" | "C" }> = ({ hook = "A" }) => 
           transform: `translateY(${-40 * clear}px)`,
         }}
       >
-        <Headline lines={[copy.lines[0]]} at={[line1]} size={150} x={100} y={250} width={880} />
-        <Headline lines={[copy.lines[1]]} at={[line2]} size={96} x={100} y={648} width={880} />
+        <Headline lines={[copy.lines[0]]} at={[line1]} size={150} x={100} y={200} width={880} />
+        <Headline lines={[copy.lines[1]]} at={[line2]} size={150} x={100} y={478} width={880} />
       </div>
       <div
         style={{

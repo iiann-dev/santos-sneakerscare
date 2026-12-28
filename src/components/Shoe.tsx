@@ -461,7 +461,7 @@ export const ShoeShadow: React.FC<{
         width: place.width,
         height: h,
         transform: `rotate(${place.rotate ?? 0}deg) scale(${place.scale ?? 1})`,
-        opacity: visible ? (tone === "dark" ? 0.95 : 0.8) : 0,
+        opacity: visible ? (tone === "dark" ? 0.5 : 0.8) : 0,
         pointerEvents: "none",
       }}
     />
