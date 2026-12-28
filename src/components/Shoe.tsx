@@ -469,6 +469,39 @@ export const ShoeShadow: React.FC<{
 };
 
 /**
+ * The sticker backing: the shoe's silhouette, dilated and filled with the paper colour.
+ *
+ * Drawn between the type and the photo it lets the photo sit ON the type - the letters stay
+ * readable where the shoe crosses them, and the shoe reads as a die-cut sticker pasted over a
+ * printed sheet instead of a cutout colliding with a headline.
+ */
+export const ShoeHalo: React.FC<{
+  state: "dirty" | "clean";
+  place: Placement;
+  at?: number;
+  opacity?: number;
+}> = ({ state, place, at, opacity = 1 }) => {
+  const frame = useCurrentFrame();
+  const h = (SHOE_H / SHOE_W) * place.width;
+  const visible = at === undefined || frame >= at;
+  return (
+    <Img
+      src={staticFile(`shoe/${FILE[state]}-halo.png`)}
+      style={{
+        position: "absolute",
+        left: place.x,
+        top: place.y + (place.yOffset ?? 0),
+        width: place.width,
+        height: h,
+        transform: `rotate(${place.rotate ?? 0}deg) scale(${place.scale ?? 1})`,
+        opacity: visible ? opacity : 0,
+        pointerEvents: "none",
+      }}
+    />
+  );
+};
+
+/**
  * The light catching the clean shoe: a soft band travelling across it, clipped to the shoe's
  * own silhouette. This is the finish that says "washed", and it is what the pack means by the
  * glint, spent once, after the rinse.

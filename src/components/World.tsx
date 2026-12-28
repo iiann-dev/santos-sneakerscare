@@ -175,12 +175,13 @@ export const Specks: React.FC<{ count?: number; tone: "dark" | "light" }> = ({
   </AbsoluteFill>
 );
 
-export const Dust: React.FC<{ local: number; at: number; x?: number; y?: number }> = ({
-  local,
-  at,
-  x = 540,
-  y = 1420,
-}) => {
+export const Dust: React.FC<{
+  local: number;
+  at: number;
+  x?: number;
+  y?: number;
+  colour?: string;
+}> = ({ local, at, x = 540, y = 1420, colour = "#6b6b6b" }) => {
   const p = interpolate(local, [at, at + 14], [0, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
@@ -201,7 +202,7 @@ export const Dust: React.FC<{ local: number; at: number; x?: number; y?: number 
               width: r,
               height: r,
               borderRadius: r,
-              backgroundColor: "#6b6b6b",
+              backgroundColor: colour,
               opacity: (1 - p) * 0.7,
               transform: `scale(${0.2 + p * 1.2})`,
             }}

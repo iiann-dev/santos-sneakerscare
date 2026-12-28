@@ -13,13 +13,14 @@ import {
   GlintStar,
   GrimeFlecks,
   IrisReveal,
+  ShoeHalo,
   ShoePhoto,
   ShoeShadow,
   SpecularSweep,
   Wash,
   useEntrySpring,
 } from "../components/Shoe";
-import { FONT_STACK, INK, PAPER, SPRING, TYPE, V2, V3, V4, V5 } from "../theme";
+import { EASE, FONT_STACK, INK, PAPER, SPRING, TYPE, V2, V3, V4, V5 } from "../theme";
 import { SCENES } from "../timings";
 import { captionVisible, useCaptionMode } from "../captions";
 
@@ -83,41 +84,173 @@ const HOOKS: Record<string, { lines: string[]; vo: string }> = {
 };
 
 /**
- * The impact has a cause: the landing knocks three blank excuse cards off the sheet and they
- * scatter outward. Same information B2 then spells out as stickers, but here it happens,
- * instead of appearing.
+ * The landing, designed.
+ *
+ * Two printed shockwave rings run out across the sheet from the contact point, and torn flyer
+ * scraps are thrown: each one is an irregular polygon with an ink edge, tumbling, with a
+ * three-frame streak behind it while it travels. The earlier version of this was three neat
+ * white rectangles, which read as placeholder boxes rather than a thrown sheet.
  */
-const ExcuseCards: React.FC<{ at: number }> = ({ at }) => {
+/** Four distinct torn outlines: one shape repeated would read as a rectangle again. */
+const TEARS = [
+  "polygon(0% 14%, 30% 0%, 66% 6%, 100% 24%, 94% 62%, 100% 88%, 58% 100%, 20% 90%, 6% 66%)",
+  "polygon(0% 30%, 22% 4%, 58% 14%, 88% 0%, 100% 40%, 82% 78%, 96% 100%, 44% 86%, 12% 96%, 0% 62%)",
+  "polygon(2% 22%, 26% 6%, 52% 18%, 78% 0%, 100% 34%, 84% 66%, 100% 94%, 60% 82%, 34% 100%, 8% 74%)",
+  "polygon(0% 8%, 40% 0%, 74% 12%, 100% 6%, 92% 44%, 100% 72%, 68% 100%, 36% 88%, 4% 96%)",
+];
+const SCRAPS = [
+  { dx: -470, dy: -40, rot: -34, w: 196, h: 142, delay: 0 },
+  { dx: 340, dy: -190, rot: 22, w: 150, h: 112, delay: 2 },
+  { dx: -190, dy: -275, rot: 14, w: 122, h: 96, delay: 4 },
+  { dx: 470, dy: 70, rot: -18, w: 172, h: 124, delay: 6 },
+];
+
+const Impact: React.FC<{ at: number }> = ({ at }) => {
   const frame = useCurrentFrame();
-  const p = interpolate(frame, [at, at + 16], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
   return (
     <AbsoluteFill style={{ pointerEvents: "none" }}>
-      {[0, 1, 2].map((i) => {
-        const dir = i - 1;
+      {[0, 3].map((d) => {
+        const p = interpolate(frame, [at + d, at + d + 16], [0, 1], {
+          easing: EASE.move,
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+        });
+        if (p <= 0) return null;
+        const r = 90 + p * 520;
         return (
           <div
-            key={i}
+            key={`ring-${d}`}
             style={{
               position: "absolute",
-              left: 540 + dir * 340 * p - 150,
-              top: 1290 - p * (150 + Math.abs(dir) * 60),
-              width: 300,
-              height: 168,
-              backgroundColor: V5,
-              border: `8px solid ${INK}`,
-              borderRadius: 6,
-              transform: `rotate(${dir * 22 * p}deg) scaleY(${1 - 0.35 * p})`,
-              // crisp while it travels, then it leaves: a half-transparent card reads as a
-              // grey ghost instead of a sheet of paper
-              opacity: interpolate(p, [0, 0.62, 1], [1, 1, 0], {
-                extrapolateLeft: "clamp",
-                extrapolateRight: "clamp",
-              }),
+              left: 540 - r,
+              top: 1258 - r * 0.34,
+              width: r * 2,
+              height: r * 0.68,
+              borderRadius: "50%",
+              border: `${Math.max(4, 16 - p * 12)}px solid ${V5}`,
+              opacity: (1 - p) * 0.55,
             }}
           />
+        );
+      })}
+      {new Array(10).fill(0).map((_, i) => {
+        const a = (i / 10) * Math.PI * 2 + 0.4;
+        const p = interpolate(frame, [at, at + 18], [0, 1], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+        });
+        if (p <= 0) return null;
+        const dist = 120 + (i % 3) * 120;
+        return (
+          <div
+            key={`toner-${i}`}
+            style={{
+              position: "absolute",
+              left: 540 + Math.cos(a) * dist * p - 5,
+              top: 1258 + Math.sin(a) * dist * p * 0.35 - 5,
+              width: 7 + (i % 3) * 4,
+              height: 7 + (i % 3) * 4,
+              backgroundColor: V5,
+              opacity: (1 - p) * 0.8,
+            }}
+          />
+        );
+      })}
+      {SCRAPS.map((s, i) => {
+        const tear = TEARS[i % TEARS.length];
+        const p = interpolate(frame, [at + s.delay, at + s.delay + 20], [0, 1], {
+          easing: EASE.move,
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+        });
+        if (p <= 0) return null;
+        const x = 540 + s.dx * p;
+        const y = 1258 + s.dy * p - 70 * (1 - p);
+        const streak = Math.max(0, 1 - p * 6);
+        return (
+          <React.Fragment key={`scrap-${i}`}>
+            {streak > 0.02 ? (
+              <div
+                style={{
+                  position: "absolute",
+                  left: x - s.w / 2,
+                  top: y - s.h / 2,
+                  width: s.w,
+                  height: s.h,
+                  backgroundColor: V5,
+                  opacity: streak * 0.3,
+                  clipPath: tear,
+                  transform: `rotate(${s.rot * p}deg) scale(${1 + streak * 0.9}, ${1 - streak * 0.25})`,
+                }}
+              />
+            ) : null}
+            {/* an offset ink copy lifts the scrap off the sheet: clip-path would eat a
+                box-shadow, so the shadow is drawn as its own shard */}
+            <div
+              style={{
+                position: "absolute",
+                left: x - s.w / 2 + 11,
+                top: y - s.h / 2 + 13,
+                width: s.w,
+                height: s.h,
+                backgroundColor: "#050505",
+                opacity: 0.55 * (1 - p),
+                clipPath: tear,
+                transform: `rotate(${s.rot * p}deg)`,
+              }}
+            />
+            <div
+              style={{
+                position: "absolute",
+                left: x - s.w / 2,
+                top: y - s.h / 2,
+                width: s.w,
+                height: s.h,
+                backgroundColor: V5,
+                border: `9px solid ${INK}`,
+                clipPath: tear,
+                transform: `rotate(${s.rot * p}deg)`,
+                opacity: interpolate(p, [0, 0.7, 1], [1, 1, 0], {
+                  extrapolateLeft: "clamp",
+                  extrapolateRight: "clamp",
+                }),
+              }}
+            >
+              {/* it is a torn piece of the flyer, so it carries print: a halftone screen reads as
+                  paper, a blank white quad reads as a placeholder */}
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  backgroundImage: "radial-gradient(circle, rgba(14,14,14,0.55) 2px, transparent 2.3px)",
+                  backgroundSize: "13px 13px",
+                  opacity: 0.55,
+                }}
+              />
+              <div
+                style={{
+                  position: "absolute",
+                  left: "14%",
+                  top: "34%",
+                  width: "62%",
+                  height: 9,
+                  backgroundColor: INK,
+                  opacity: 0.5,
+                }}
+              />
+              <div
+                style={{
+                  position: "absolute",
+                  left: "14%",
+                  top: "52%",
+                  width: "38%",
+                  height: 9,
+                  backgroundColor: INK,
+                  opacity: 0.35,
+                }}
+              />
+            </div>
+          </React.Fragment>
         );
       })}
     </AbsoluteFill>
@@ -128,44 +261,89 @@ export const B1Hook: React.FC<{ hook?: "A" | "B" | "C" }> = ({ hook = "A" }) => 
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const land = cue("B1", "shoeLand");
+  const line1 = cue("B1", "line1");
+  const line2 = cue("B1", "line2");
+  const wajarAt = cue("B1", "wajar");
   const drop = spring({ frame, fps, config: SPRING.shoe });
   const y = interpolate(drop, [0, 1], [-900, 0]);
   const shake =
     frame >= land && frame < land + 6 ? (frame % 2 === 0 ? -12 : 12) * (1 - (frame - land) / 6) : 0;
   const copy = HOOKS[hook] ?? HOOKS.A;
+  // the stage clears so "Wajar." can arrive alone
+  const clear = interpolate(frame, [wajarAt - 12, wajarAt + 3], [0, 1], {
+    easing: EASE.move,
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const pw = interpolate(frame, [wajarAt, wajarAt + 16], [0, 1], {
+    easing: EASE.move,
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const ghost = 1 - Math.min(1, pw * 1.7); // the second ink pass catches up into registration
+  const SHOE = { x: 70, y: 660, width: 880 };
 
   return (
     <World tone="dark">
-      {/* headline first, shoe second: the shoe overlaps the type and its die-cut outline is
-          the separator, so the two read as one object instead of a page layout */}
+      {/* Type hierarchy: line one is 150 px and completely clear of the shoe; line two is 96 px
+          and the shoe crosses only its lowest third. The sticker backing (halo) holds the letters
+          apart from the photo, so "text behind the object" stays readable instead of muddy. */}
       <div
         style={{
-          opacity: interpolate(
-            frame,
-            [cue("B1", "wajar") + 6, cue("B1", "wajar") + 16],
-            [1, 0],
-            { extrapolateLeft: "clamp", extrapolateRight: "clamp" },
-          ),
+          opacity: 1 - clear,
+          transform: `translateY(${-40 * clear}px)`,
         }}
       >
-        <Headline
-          lines={copy.lines}
-          at={[cue("B1", "line1"), cue("B1", "line2")]}
-          size={132}
-          x={100}
-          y={430}
-          width={880}
-        />
+        <Headline lines={[copy.lines[0]]} at={[line1]} size={150} x={100} y={250} width={880} />
+        <Headline lines={[copy.lines[1]]} at={[line2]} size={96} x={100} y={648} width={880} />
       </div>
-      <ExcuseCards at={land} />
-      <div style={{ transform: `translateY(${y}px) translateX(${shake}px)` }}>
-        <ShoeShadow state="dirty" tone="dark" place={{ x: 70, y: 700, width: 940 }} />
-        <ShoePhoto state="dirty" tone="dark" place={{ x: 70, y: 700, width: 940 }} />
+      <div
+        style={{
+          transform: `translateY(${y + clear * 260}px) translateX(${shake}px)`,
+          opacity: 1 - clear,
+        }}
+      >
+        <ShoeHalo state="dirty" place={SHOE} />
+        <ShoeShadow state="dirty" tone="dark" place={SHOE} />
+        <ShoePhoto state="dirty" tone="dark" place={SHOE} />
       </div>
-      <Dust local={frame} at={land} x={540} y={1340} />
-      <Sticker x={330} y={160} rotate={-4} size={TYPE.handwritten} font="hand" at={cue("B1", "wajar")}>
-        Wajar.
-      </Sticker>
+      <Impact at={land} />
+      <Dust local={frame} at={land} x={540} y={1258} colour={V5} />
+      {/* "Wajar." alone: it zooms out from oversize with a slight tilt, the way a hand-stamped
+          word settles onto paper, with a second ink pass catching up into registration */}
+      <div
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 770,
+          width: 1080,
+          textAlign: "center",
+          opacity: pw > 0 ? 1 : 0,
+          transform: `scale(${interpolate(pw, [0, 1], [2.1, 1])}) rotate(${interpolate(
+            pw,
+            [0, 1],
+            [-7, -2.5],
+          )}deg)`,
+          transformOrigin: "center center",
+          fontFamily: FONT_STACK.hand,
+          fontSize: 208,
+          color: V5,
+        }}
+      >
+        <span
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            top: 0,
+            opacity: ghost * 0.5,
+            transform: `translate(${-10 * ghost}px, ${8 * ghost}px)`,
+          }}
+        >
+          Wajar.
+        </span>
+        <span style={{ position: "relative" }}>Wajar.</span>
+      </div>
       <Cap tone="dark">{copy.vo}</Cap>
     </World>
   );

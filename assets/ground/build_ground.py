@@ -135,7 +135,26 @@ for state in ("kotor", "bersih"):
         (Image.new("L", (w, h), 255), Image.new("L", (w, h), 255), Image.new("L", (w, h), 255), pa),
     ).save(PUB / f"shoe/{state}-pool.png")
 
-    report[state] = {"size": [w, h], "shadow_peak": int(np.asarray(sh).max()), "pool_peak": int(np.asarray(pa).max())}
+    # sticker backing: the silhouette dilated and filled with the paper colour, so the photo can
+    # sit ON TOP of type without the letters running into the shoe. This is what makes "text
+    # behind the object" legible instead of muddy: it is how a real die-cut sticker behaves.
+    halo_a = alpha.filter(ImageFilter.GaussianBlur(16)).point(lambda v: 255 if v > 96 else 0)
+    Image.merge(
+        "RGBA",
+        (
+            Image.new("L", (w, h), 232),
+            Image.new("L", (w, h), 232),
+            Image.new("L", (w, h), 232),
+            halo_a,
+        ),
+    ).save(PUB / f"shoe/{state}-halo.png")
+
+    report[state] = {
+        "size": [w, h],
+        "shadow_peak": int(np.asarray(sh).max()),
+        "pool_peak": int(np.asarray(pa).max()),
+        "halo_px": int((np.asarray(halo_a) > 0).sum()),
+    }
 
 plate_stats = {
     "ink": {"mean": round(float(np.asarray(ink.convert("L")).mean()), 1),
