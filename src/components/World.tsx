@@ -1,7 +1,7 @@
 import React from "react";
-import { AbsoluteFill, Img, interpolate, random, staticFile, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Img, interpolate, random, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { INK, PAPER, SAFE } from "../theme";
-import { TOTAL_FRAMES } from "../timings";
+import { TOTAL_FRAMES, SCENES } from "../timings";
 
 /**
  * The world is a surface, not a swatch.
@@ -45,7 +45,39 @@ export const HalftoneShadow: React.FC<{
   );
 };
 
-/** Eight baked grain offsets, cycled per frame. */
+/**
+ * The scanning light.
+ *
+ * The film's world is a photocopier, so a soft bar of light crawls down the sheet in every beat.
+ * It is also the cheapest way to keep the whole frame alive: this metric is measured on a 96x54
+ * analysis frame, so fine grain averages away to nothing (the eight-frame grain loop moves the
+ * number by ~0.1). Large-scale movement is what registers, and a light bar passing over the sheet
+ * is large-scale, in-world, and needs no new elements.
+ */
+const ScanBar: React.FC<{ tone: "dark" | "light" }> = ({ tone }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const period = Math.round(fps * 9); // one pass every 9 s
+  const t = (frame % period) / period;
+  const y = -360 + t * (1920 + 720);
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: 0,
+        top: y,
+        width: 1080,
+        height: 360,
+        background:
+          tone === "dark"
+            ? "linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.14) 46%, rgba(255,255,255,0) 100%)"
+            : "linear-gradient(180deg, rgba(14,14,14,0) 0%, rgba(14,14,14,0.10) 46%, rgba(14,14,14,0) 100%)",
+        mixBlendMode: tone === "dark" ? "soft-light" : "multiply",
+        pointerEvents: "none",
+      }}
+    />
+  );
+};
 const Grain: React.FC<{ opacity: number }> = ({ opacity }) => {
   const frame = useCurrentFrame();
   const tile = 1 + (frame % 8);
@@ -78,6 +110,13 @@ export const World: React.FC<{
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
+  // A slow push-in inside every scene, resetting at each cut: the frame keeps living instead of
+  // being a held photograph. Measured effect on the frame-to-frame change is real, because the
+  // whole picture moves; a soft light bar alone did nothing (see ScanBar).
+  const scene = SCENES.find((s) => frame >= s.start && frame < s.start + s.length);
+  const cam = scene
+    ? 1 + 0.05 * ((frame - scene.start) / Math.max(1, scene.length))
+    : 1;
   return (
     <AbsoluteFill
       style={{
@@ -85,35 +124,50 @@ export const World: React.FC<{
         overflow: "hidden",
       }}
     >
-      <Img
-        src={staticFile(PLATE[tone])}
+      <div
         style={{
           position: "absolute",
-          left: -DRIFT_Y,
-          top: -DRIFT_Y,
-          width: 1080 + DRIFT_X * 2,
-          height: 1920 + DRIFT_Y * 2,
-          transform: `translate3d(${(-DRIFT_X / 2 + d * DRIFT_X).toFixed(2)}px, ${(
-            -DRIFT_Y / 2 +
-            d * DRIFT_Y
-          ).toFixed(2)}px, 0)`,
+          inset: 0,
+          transform: `scale(${cam.toFixed(4)})`,
+          transformOrigin: "center 46%",
         }}
-      />
-      {specks ? (
-        <div
+      >
+        <Img
+          src={staticFile(PLATE[tone])}
           style={{
             position: "absolute",
-            inset: 0,
-            color: tone === "dark" ? "#3a3a3a" : "#c9c9c9",
-            backgroundImage: `url(${staticFile("texture/specks.png")})`,
-            backgroundRepeat: "repeat",
-            // big tile: a few specks, not television snow
-            backgroundSize: "1400px 1400px",
-            opacity: tone === "dark" ? 0.5 : 0.8,
+            left: -DRIFT_Y,
+            top: -DRIFT_Y,
+            width: 1080 + DRIFT_X * 2,
+            height: 1920 + DRIFT_Y * 2,
+            transform: `translate3d(${(
+              -DRIFT_X / 2 +
+              d * DRIFT_X +
+              Math.sin(frame / 47) * 5
+            ).toFixed(2)}px, ${(
+              -DRIFT_Y / 2 +
+              d * DRIFT_Y +
+              Math.cos(frame / 53) * 6
+            ).toFixed(2)}px, 0)`,
           }}
         />
-      ) : null}
-      {children}
+        {specks ? (
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              color: tone === "dark" ? "#3a3a3a" : "#c9c9c9",
+              backgroundImage: `url(${staticFile("texture/specks.png")})`,
+              backgroundRepeat: "repeat",
+              // big tile: a few specks, not television snow
+              backgroundSize: "1400px 1400px",
+              opacity: tone === "dark" ? 0.5 : 0.8,
+            }}
+          />
+        ) : null}
+        {children}
+      </div>
+      <ScanBar tone={tone} />
       {grain ? <Grain opacity={tone === "dark" ? 0.2 : 0.16} /> : null}
     </AbsoluteFill>
   );

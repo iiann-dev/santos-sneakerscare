@@ -1232,15 +1232,19 @@ const Flap: React.FC<{
         position: "absolute",
         left: x,
         top: y - (1 - p) * 26,
-        width: w,
+        // the box follows the text: a fixed width let the Instagram handle run out of its own
+        // sticker. w is now only the maximum.
+        width: "fit-content",
+        maxWidth: w,
+        whiteSpace: "nowrap",
         transform: `rotate(${rotate}deg)`,
         opacity: p,
         backgroundColor: under ? V5 : INK,
         border: `8px solid ${INK}`,
         borderRadius: 6,
-        padding: "22px 30px",
+        padding: "22px 34px",
         fontFamily: FONT_STACK.display,
-        fontSize: 52,
+        fontSize: 46,
         color: under ? INK : PAPER,
         boxShadow: under ? "none" : "12px 12px 0 rgba(14,14,14,0.16)",
       }}
@@ -1276,11 +1280,12 @@ export const B8Cta: React.FC = () => {
       <Stamp at={cue("B8", "buttons")} x={100} y={810} w={880} pulse={pulse}>
         SERAHIN KE SANTOS
       </Stamp>
-      {/* two different objects, not twin pills: the IG sticker sits under the WA sticker */}
-      <Flap under x={180} y={1110} w={620} rotate={2.4} at={cue("B8", "secondPill")}>
+      {/* two different objects, not twin pills: the IG sticker sits under the WA sticker, and both
+          size themselves to their own text */}
+      <Flap under x={150} y={1110} w={880} rotate={2.4} at={cue("B8", "secondPill")}>
         IG @santos.sneakerscare
       </Flap>
-      <Flap x={100} y={1010} w={780} rotate={-1.6} at={cue("B8", "buttons") + 4}>
+      <Flap x={100} y={1010} w={820} rotate={-1.6} at={cue("B8", "buttons") + 4}>
         WA 0895-3364-44449
       </Flap>
       {/* the client asked for no caption in the ending */}
