@@ -13,8 +13,8 @@ brush, so the ad buys back the viewer's evening.
 
 | Beat | Frames | Buys | What is on screen |
 |---|---|---|---|
-| B1 hook | 0–180 | "this is about my dirty shoes, and it is not a lecture" | the real pair lands on the sheet and knocks three blank excuse cards across it; SEPATU KOTOR. / MALES NYUCI? then the handwritten Wajar. |
-| B2 pain | 180–370 | "someone understands why it never happened" | the shoe steps aside and three sticker cards land with the words: kerja sampai malam / kuliah numpuk / sepatumu? terlantar |
+| B1 hook | 0–180 | "this is about my dirty shoes, and it is not a lecture" | the real pair lands and throws a spreading cloud of dust (contact flash, two shockwave rings, 34 grains, falling fibres); SEPATU KOTOR. and MALES NYUCI? at the same weight, the shoe crossing only the lower third of the second line; then the stage clears and Wajar. lands alone, zooming in with a second ink pass snapping into registration |
+| B2 pain | 180–370 | "someone understands why it never happened" | the sheet is clean - no shoe in a corner. Two excuses are written on torn slips and pile up (the second sheet's contact shadow falls along its own top edge, so the stack reads as two sheets); the pile sweeps away, SEPATUMU? lands alone, and the shoe those words meant comes out of them: it pulls out of the word's own box, falls under gravity, bounces twice and settles upside down |
 | B3 turn | 370–435 | "there is a name for the fix" | the logo crashes in and settles, SERAHIN KE SANTOS. |
 | B4 money shot | 435–567 | "it actually comes clean, and I did not have to do it" | five brush bands scrub the dirty photo into the clean one, foam, rinse, a four-frame hit-stop on the word "manis", a specular pass, then the world whitens in the same wipe |
 | B5 result | 567–630 | "here is the proof, side by side" | before and after at the same scale, on paper, with soft contact shadows |
@@ -51,14 +51,21 @@ above the music-only windows, measured on the delivered mix.
 
 ## Known weaknesses (not fixed)
 
-1. **Motion is quieter than a human-made film.** `look.py` measures a mean frame-to-frame luma
-   change of 3.4/255 against a human band of 4.4–9.8 (median 6.8). The causes are known: B2
-   holds one small shoe for 1.83 s with only grain and drift alive, and the paper beats are
-   mostly type. Lifting it means animating the surface itself, not adding more elements.
-2. **B2 is the emptiest beat.** 6.3 s of a small shoe in a corner with three stickers. It is
-   readable but it is the one place where a viewer could get bored.
-3. **The white flood is a deliberate hard-edged wipe.** Five broad clip-path bands; at 0.5× speed
-   the band edges are visible as stripes. In motion it reads as one wipe; on a still it does not.
+1. **Motion is quieter than a human-made film, and B2 made it quieter still.** `look.py` measures
+   a mean frame-to-frame luma change of **2.2/255** against a human band of 4.4–9.8 (median 6.8).
+   This went DOWN from 3.4 when B2 was rebuilt: the beat is now a clean sheet with two large torn
+   slips holding still for about 4.5 s, and taking the shoe out of the corner took the only moving
+   object with it. The static run is 1.73 s (1.00-2.73 s, in the hook, waiting for the second
+   line). Fixing it means making the paper itself alive - a slow settle and drift after each slip
+   lands, a slow light sweep across the sheets - rather than adding more elements.
+2. **B2 is deliberately still, and that is the trade.** The client asked for a clean screen; a
+   clean screen has less happening in it. If it reads slow on a phone, the cheapest change is to
+   pull the two slip landings closer together, which shortens the hold.
+3. **The white flood is a deliberate hard-edged wipe.** Five wedges widen out of the shoe with
+   different slants, so the advancing front is ragged. At half speed the slant edges are visible;
+   at speed it reads as one flood. Verified on the delivered file: mean luma climbs 34 → 84 → 165
+   → **230** between 17.90 s and 18.20 s, i.e. the world is fully white 0.6 s before the line
+   "Bersih lagi."
 4. **Caption density is a client choice.** The build carries three modes (`full`, `minimal`,
    `off`); `minimal` is the default and the one delivered: a VO line only gets a caption when no
    sticker or headline already says it.
