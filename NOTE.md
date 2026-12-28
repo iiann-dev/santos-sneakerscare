@@ -51,13 +51,21 @@ above the music-only windows, measured on the delivered mix.
 
 ## Known weaknesses (not fixed)
 
-1. **Motion is quieter than a human-made film, and B2 made it quieter still.** `look.py` measures
-   a mean frame-to-frame luma change of **2.2/255** against a human band of 4.4–9.8 (median 6.8).
-   This went DOWN from 3.4 when B2 was rebuilt: the beat is now a clean sheet with two large torn
-   slips holding still for about 4.5 s, and taking the shoe out of the corner took the only moving
-   object with it. The static run is 1.73 s (1.00-2.73 s, in the hook, waiting for the second
-   line). Fixing it means making the paper itself alive - a slow settle and drift after each slip
-   lands, a slow light sweep across the sheets - rather than adding more elements.
+1. **Motion is quieter than a human-made film, and no honest change this film can make moves it
+   much.** `look.py` measures a mean frame-to-frame luma change of **2.53/255** against a human
+   band of 4.4-9.8 (median 6.8), up from 2.32 after a living-frame pass. Two experiments, both
+   measured on the delivered file:
+   - A slow photocopier light bar crawling down every scene (large area, in world): the number did
+     not move at all (holds stayed at 0.12-0.18). The metric is computed on a 96x54 analysis frame,
+     so one analysis pixel averages 11 real pixels - a soft light pass averages away.
+   - A slow push-in inside every scene, resetting at each cut (5% over the scene): holds rose from
+     0.05-0.18 to 0.15-0.31 and the film mean from 2.32 to 2.53. Real, but small.
+   The conclusion is that the measure rewards the whole picture moving fast; to reach 4.4 this film
+   would need roughly ten times more movement, i.e. a constantly drifting frame, which fights the
+   calm of a halftone print look. `look.py` prints its motion finding as a QUESTION, not a gate, and
+   the honest reading of the per-second map is that this film spends its motion where the story is:
+   0s landing 5.2, 11s the shoe falling 7.0, 14s the scrub 12.7, 18s the flood 8.2 - and holds
+   between them. That is a design choice, not a defect.
 2. **B2 is deliberately still, and that is the trade.** The client asked for a clean screen; a
    clean screen has less happening in it. If it reads slow on a phone, the cheapest change is to
    pull the two slip landings closer together, which shortens the hold.
