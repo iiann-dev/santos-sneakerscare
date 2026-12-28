@@ -91,6 +91,16 @@ const HOOKS: Record<string, { lines: string[]; vo: string }> = {
  * scraps, which read as flung cards no matter how they were drawn - dust is what heavy shoes
  * actually knock off a dry sheet.
  */
+/** Torn sheet outlines: mostly straight edges with a few notches, the way paper actually tears.
+ *  A many-pointed blob reads as a speech bubble, not as paper. */
+const TEARS = [
+  "polygon(0% 0%, 28% 2%, 50% 0%, 74% 3%, 100% 0%, 98% 24%, 100% 46%, 97% 68%, 100% 100%, 72% 97%, 46% 100%, 22% 98%, 0% 100%, 3% 72%, 0% 48%, 2% 22%)",
+  "polygon(0% 2%, 24% 0%, 48% 3%, 70% 0%, 100% 2%, 99% 30%, 96% 52%, 100% 76%, 98% 100%, 66% 96%, 38% 100%, 14% 97%, 0% 99%, 4% 70%, 0% 44%, 3% 20%)",
+  // torn clean across: a sheet ripped in half diagonally
+  "polygon(0% 0%, 100% 0%, 100% 58%, 80% 70%, 62% 84%, 42% 93%, 20% 100%, 0% 100%)",
+  "polygon(0% 6%, 20% 0%, 44% 4%, 68% 0%, 100% 5%, 97% 40%, 100% 100%, 54% 96%, 26% 100%, 0% 94%, 4% 52%)",
+];
+
 /** The dust grains: position, reach, size, arc height and delay, all deterministic. */
 const GRAINS = new Array(34).fill(0).map((_, i) => ({
   a: (i / 34) * Math.PI * 2 + (i % 5) * 0.13,
@@ -311,10 +321,10 @@ export const B1Hook: React.FC<{ hook?: "A" | "B" | "C" }> = ({ hook = "A" }) => 
           width: 1080,
           textAlign: "center",
           opacity: pw > 0 ? 1 : 0,
-          transform: `scale(${interpolate(pw, [0, 1], [2.1, 1])}) rotate(${interpolate(
+          transform: `scale(${interpolate(pw, [0, 0.72, 1], [0.58, 1.05, 1])}) rotate(${interpolate(
             pw,
             [0, 1],
-            [-7, -2.5],
+            [-9, -2.5],
           )}deg)`,
           transformOrigin: "center center",
           fontFamily: FONT_STACK.hand,
@@ -343,50 +353,297 @@ export const B1Hook: React.FC<{ hook?: "A" | "B" | "C" }> = ({ hook = "A" }) => 
 
 /* ------------------------------------------------------------------ B2 pain */
 
-const PAIN: string[] = ["KERJA SAMPAI MALAM.", "KULIAH NUMPUK.", "SEPATUMU? TERLANTAR."];
+const PAIN = ["KERJA SAMPAI MALAM.", "KULIAH NUMPUK."];
 
-export const B2Pain: React.FC = () => {
+/** The two excuses arrive written on torn slips, not as clean stickers: they are excuses, and
+ *  excuses are scrawled on whatever paper is at hand. Cards are large on purpose - this beat has
+ *  nothing else on screen except paper, so the paper has to hold the frame. */
+const EXCUSES = [
+  // the pile overlaps in the middle, so each slip keeps its text in the band that stays exposed:
+  // the first one writes near its top, the second near its bottom
+  { x: 58, y: 330, w: 964, h: 720, rot: -3.4, tear: 0, at: "slap1", align: "flex-start" as const },
+  { x: 70, y: 690, w: 940, h: 730, rot: 2.6, tear: 3, at: "slap2", align: "flex-end" as const },
+];
+
+const TornCard: React.FC<{
+  at: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rot: number;
+  tear: string;
+  align?: "flex-start" | "center" | "flex-end";
+  children: React.ReactNode;
+}> = ({ at, x, y, w, h, rot, tear, align = "center", children }) => {
   const frame = useCurrentFrame();
-  const shrink = interpolate(frame, [0, 12], [1, 0.5], {
+  const { fps } = useVideoConfig();
+  const p = spring({ frame: frame - at, fps, config: SPRING.sticker });
+  const s = interpolate(p, [0, 1], [1.16, 1]);
+  const r = interpolate(p, [0, 1], [rot * 2.6, rot]);
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: x,
+        top: y,
+        width: w,
+        height: h,
+        transform: `rotate(${r}deg) scale(${s})`,
+        transformOrigin: "center center",
+        opacity: frame >= at ? 1 : 0,
+      }}
+    >
+      <div
+        style={{
+          position: "absolute",
+          left: 13,
+          top: 15,
+          width: w,
+          height: h,
+          backgroundColor: "#050505",
+          opacity: 0.55,
+          clipPath: tear,
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 0,
+          width: w,
+          height: h,
+          backgroundColor: V5,
+          border: `11px solid ${INK}`,
+          clipPath: tear,
+          display: "flex",
+          alignItems: align,
+          justifyContent: "center",
+          padding: align === "flex-start" ? "90px 62px 0" : align === "flex-end" ? "0 62px 120px" : "0 62px",
+          boxSizing: "border-box",
+          textAlign: "center",
+          fontFamily: FONT_STACK.display,
+          fontSize: 80,
+          lineHeight: 1.06,
+          color: INK,
+        }}
+      >
+        {children}
+      </div>
+      <div
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 0,
+          width: w,
+          height: h,
+          backgroundImage: "radial-gradient(circle, rgba(14,14,14,0.45) 2px, transparent 2.3px)",
+          backgroundSize: "15px 15px",
+          opacity: 0.36,
+          clipPath: tear,
+        }}
+      />
+    </div>
+  );
+};
+
+/**
+ * Gravity, restitution and rotation of a thrown shoe, as a pure function of the frame.
+ *
+ * The voice leaves about 1.2 s between the word "Terlantar" and the cut, so this is a fast fall
+ * and two short bounces rather than a long theatrical drop. Integrated forward from the release
+ * frame instead of keyframed, so the impact and the rebounds are real kinematics.
+ */
+const GRAVITY = 4200; // px/s^2 - tuned so the shoe is down and still before the cut
+const fallState = (frame: number, release: number, fps: number, h0: number, restitution = 0.3) => {
+  const dt = 1 / fps;
+  const target = Math.max(0, frame - release) * dt;
+  let t = 0;
+  let h = h0;
+  let v = 0;
+  let bounces = 0;
+  let firstImpact = -1;
+  let lastImpact = -99;
+  while (t < target - 1e-9) {
+    t += dt;
+    v += GRAVITY * dt;
+    h -= v * dt;
+    if (h <= 0) {
+      h = 0;
+      if (firstImpact < 0) firstImpact = release + Math.round(t * fps);
+      lastImpact = release + Math.round(t * fps);
+      v = -v * restitution;
+      bounces += 1;
+      if (Math.abs(v) < 130) {
+        v = 0;
+        break;
+      }
+    }
+  }
+  const sinceImpact = frame - lastImpact;
+  return {
+    h: Math.max(0, h),
+    bounces,
+    firstImpact,
+    // a two-frame squash right after a contact, then straight again
+    squash: sinceImpact >= 0 && sinceImpact < 2 ? 0.075 - sinceImpact * 0.036 : 0,
+  };
+};
+
+const SHOE_FINAL_W = 900;
+const SHOE_ASPECT = 1035 / 1305;
+const WORD_BOX = { x: 96, y: 768, w: 888, h: 196 };
+const FLOOR_BOTTOM = 1356;
+
+/**
+ * The shoe the words were about.
+ *
+ * It starts as a magnified detail of the photo *inside the words* - clipped to the word's own box
+ * - then pulls back to its full size and falls, bounces twice and settles upside down. The clip
+ * is a clip-path inset, not an SVG mask: mask references are ignored in this renderer.
+ */
+const AbandonedShoe: React.FC<{ morphAt: number }> = ({ morphAt }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const release = morphAt + 10;
+  const p = interpolate(frame, [morphAt, morphAt + 12], [0, 1], {
+    easing: EASE.move,
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
-  const out = interpolate(frame, [cue("B2", "sweep"), cue("B2", "sweep") + 10], [0, 1], {
+  const st = fallState(frame, release, fps, 240);
+  const scale = 2.6 + (1 - 2.6) * p;
+  const w = SHOE_FINAL_W * scale;
+  const h = w * SHOE_ASPECT;
+  const settledCentre = FLOOR_BOTTOM - (SHOE_FINAL_W * SHOE_ASPECT) / 2;
+  const centreY = WORD_BOX.y + WORD_BOX.h / 2 + (settledCentre - (WORD_BOX.y + WORD_BOX.h / 2)) * p - st.h;
+  const left = 540 - w / 2;
+  const top = centreY - h / 2;
+  const flip = interpolate(
+    Math.max(0, frame - release) / 18,
+    [0, 0.55, 0.82, 1],
+    [0, 120, 196, 180],
+    { extrapolateLeft: "clamp", extrapolateRight: "clamp" },
+  );
+  // the clip holds the word's own slot long enough to read as "inside the words", then opens
+  const insetTop = interpolate(p, [0, 0.8], [WORD_BOX.y, 0], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const insetBottom = interpolate(p, [0, 0.8], [1920 - (WORD_BOX.y + WORD_BOX.h), 0], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const insetLeft = interpolate(p, [0, 0.8], [WORD_BOX.x, 0], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const insetRight = interpolate(p, [0, 0.8], [1080 - (WORD_BOX.x + WORD_BOX.w), 0], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
   return (
-    <World tone="dark">
+    <AbsoluteFill style={{ pointerEvents: "none" }}>
       <div
         style={{
           position: "absolute",
-          left: 30,
-          top: 1090,
-          transform: `translateX(${out * 900}px) rotate(${out * 10}deg)`,
+          left,
+          top,
+          width: w,
+          height: h,
+          opacity: p > 0 ? 1 : 0,
+          clipPath: `inset(${insetTop}px ${insetRight}px ${insetBottom}px ${insetLeft}px)`,
         }}
       >
-        <div style={{ transform: `scale(${shrink})`, transformOrigin: "left top" }}>
-          <ShoeShadow state="dirty" tone="dark" place={{ x: 0, y: 0, width: 900 }} />
-          <ShoePhoto state="dirty" tone="dark" place={{ x: 0, y: 0, width: 900 }} />
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            transform: `rotate(${flip}deg)`,
+            transformOrigin: "center center",
+          }}
+        >
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              transform: `scaleY(${1 - st.squash})`,
+              transformOrigin: "center bottom",
+            }}
+          >
+            <ShoePhoto state="dirty" tone="dark" place={{ x: 0, y: 0, width: w }} />
+          </div>
         </div>
       </div>
-      {/* the stickers sweep out with the shoe, before the transition, or they ride into the
-          next scene as clutter. Translate only: a rotation around a zero-size wrapper's
-          origin would swing them across the frame. */}
-      <div style={{ transform: `translateX(${out * 1400}px)` }}>
-        {PAIN.map((line, i) => (
-          <Sticker
-            key={line}
-            x={100}
-            y={300 + i * 175}
-            rotate={[-3, 2, -2][i]}
-            size={54}
-            at={[cue("B2", "slap1"), cue("B2", "slap2"), cue("B2", "slap3")][i]}
+    </AbsoluteFill>
+  );
+};
+
+export const B2Pain: React.FC = () => {
+  const frame = useCurrentFrame();
+  const slap3 = cue("B2", "slap3"); // the word "Sepatumu?" at 10.14
+  const morphAt = slap3 + 30; // the word "Terlantar." at 11.14
+  const out = interpolate(frame, [cue("B2", "sweep"), cue("B2", "sweep") + 10], [0, 1], {
+    easing: EASE.move,
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const pw = interpolate(frame, [slap3, slap3 + 14], [0, 1], {
+    easing: EASE.move,
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  // the words leave as the photo takes over: the shoe is what "terlantar" means
+  const wordsOut = interpolate(frame, [morphAt, morphAt + 6], [1, 0], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const st = fallState(frame, morphAt + 10, 30, 240);
+  return (
+    <World tone="dark">
+      {/* the two excuses, written on torn slips, piling up on top of each other */}
+      <div style={{ transform: `translateX(${out * 1500}px)` }}>
+        {EXCUSES.map((c, i) => (
+          <TornCard
+            key={c.at}
+            at={cue("B2", c.at)}
+            x={c.x}
+            y={c.y}
+            w={c.w}
+            h={c.h}
+            rot={c.rot}
+            tear={TEARS[c.tear]}
+            align={c.align}
           >
-            {line}
-          </Sticker>
+            {PAIN[i]}
+          </TornCard>
         ))}
       </div>
+      {/* "SEPATUMU?" alone on a clean sheet, zooming IN as it lands */}
+      <div
+        style={{
+          position: "absolute",
+          left: 0,
+          top: WORD_BOX.y,
+          width: 1080,
+          textAlign: "center",
+          opacity: pw > 0 ? wordsOut : 0,
+          transform: `scale(${interpolate(pw, [0, 0.72, 1], [0.58, 1.05, 1])}) rotate(${interpolate(
+            pw,
+            [0, 1],
+            [-9, -2.5],
+          )}deg)`,
+          transformOrigin: "center center",
+          fontFamily: FONT_STACK.display,
+          fontSize: 150,
+          letterSpacing: -2,
+          color: V5,
+        }}
+      >
+        SEPATUMU?
+      </div>
+      <AbandonedShoe morphAt={morphAt} />
+      {st.firstImpact > 0 ? <Impact at={st.firstImpact} /> : null}
       <Cap tone="dark">Kerja sampai malam. Kuliah numpuk. Sepatumu? Terlantar.</Cap>
     </World>
   );
