@@ -93,3 +93,24 @@ scripts/normalize.sh out/santos-30.mp4 out/santos-30-final.mp4      # −14 LUFS
 
 The GitHub Actions workflow (`.github/workflows/render.yml`) does both, plus the loudness
 measurement and the QA stills, on a `workflow_dispatch`.
+
+## Local preview, loopback only
+
+Remotion Studio has no host flag and `getPortConfig()` in `@remotion/renderer` hardcodes
+`'0.0.0.0'`, so a plain `npx remotion studio` is reachable from the whole LAN and over
+Tailscale. When the preview must stay on this machine, start it through the wrapper:
+
+```bash
+bash scripts/studio-local.sh --port=3100
+```
+
+It sets `NODE_OPTIONS=--require scripts/force-loopback.cjs`, which rewrites every
+`server.listen()` host to `127.0.0.1`. Check it held, do not assume:
+
+```bash
+ss -ltn | grep 3100                                   # 127.0.0.1:3100, not *:3100
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3100/     # 200
+curl -s -m 5 http://192.168.1.8:3100/                  # refused
+```
+
+CI never sets `NODE_OPTIONS`, so renders on the runner are unaffected.
