@@ -871,16 +871,108 @@ export const B4Money: React.FC = () => {
 
 /* ------------------------------------------------------------------ B5 result */
 
+/**
+ * A comparison print: paper card, photo inside, label in a strip at its foot. Two of these side by
+ * side say before/after in one glance; the earlier build let the two photos overlap by 130 px with
+ * the clean one drawn on top, so the beat read as one pair of shoes changing rather than a
+ * comparison. The label strip also removes the need for separate floating stickers.
+ */
+const CARD_W = 504; // border-box: (1080 - 2*26 margin - 20 gutter) / 2
+const CARD_PAD = 14;
+const CARD_BORDER = 9;
+/** The baked photo canvas is 1305x1035 but the shoes only fill x 80..1225, y 80..955, so a tight
+ *  crop buys ~18% more shoe on screen. Scale the image past the box and offset it so the content
+ *  fills the box exactly; the box then clips it. */
+const PHOTO_BOX_W = CARD_W - (CARD_PAD + CARD_BORDER) * 2; // 458
+const PHOTO_IMG_W = Math.round((PHOTO_BOX_W * 1305) / 1145); // 522
+const PHOTO_IMG_OFF = -Math.round((80 / 1305) * PHOTO_IMG_W); // -32
+const PHOTO_BOX_H = Math.round((875 * PHOTO_IMG_W) / 1305); // 350
+
+const PrintCard: React.FC<{
+  x: number;
+  y: number;
+  rotate: number;
+  at: number;
+  label: string;
+  state: "dirty" | "clean";
+  /** 0..1 accent: the card steps forward when the voice says the result is ready */
+  lift?: number;
+}> = ({ x, y, rotate, at, label, state, lift = 0 }) => {
+  const frame = useCurrentFrame();
+  const p = interpolate(frame, [at, at + 10], [0, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+    easing: (t) => 1 - Math.pow(1 - t, 3),
+  });
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: x,
+        top: y - (1 - p) * 70,
+        width: CARD_W,
+        boxSizing: "border-box",
+        padding: CARD_PAD,
+        backgroundColor: V5,
+        border: `${CARD_BORDER}px solid ${INK}`,
+        borderRadius: 4,
+        transform: `rotate(${rotate}deg) translateY(${-lift * 14}px) scale(${1 + lift * 0.03})`,
+        opacity: p,
+        boxShadow: `12px 12px 0 rgba(14,14,14,${(0.13 + lift * 0.07).toFixed(2)})`,
+      }}
+    >
+      {/* the photo is positioned inside the card, so the card's tilt carries it */}
+      <div
+        style={{
+          position: "relative",
+          width: PHOTO_BOX_W,
+          height: PHOTO_BOX_H,
+          overflow: "hidden",
+        }}
+      >
+        <ShoeShadow
+          state={state}
+          tone="light"
+          place={{ x: PHOTO_IMG_OFF, y: PHOTO_IMG_OFF, width: PHOTO_IMG_W }}
+        />
+        <ShoePhoto
+          state={state}
+          tone="light"
+          place={{ x: PHOTO_IMG_OFF, y: PHOTO_IMG_OFF, width: PHOTO_IMG_W }}
+        />
+      </div>
+      <div
+        style={{
+          marginTop: 14,
+          borderTop: `6px solid ${INK}`,
+          paddingTop: 12,
+          textAlign: "center",
+          fontFamily: FONT_STACK.display,
+          fontSize: 46,
+          letterSpacing: 3,
+          color: INK,
+        }}
+      >
+        {label}
+      </div>
+    </div>
+  );
+};
+
 export const B5Result: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const at = (n: number, from = 1.12) =>
-    interpolate(spring({ frame: frame - n, fps, config: SPRING.gentle }), [0, 1], [from, 1]);
-  const before = { x: 70, y: 690, width: 560, scale: at(cue("B5", "before")) };
-  const after = { x: 500, y: 690, width: 560, scale: at(cue("B5", "after")) };
+  // both states land on the same beat: the point of the beat is the comparison, not a reveal
+  const land = cue("B5", "before");
+  // ...and the clean one steps forward on "siap", so the sync to the read survives
+  const lift = interpolate(
+    spring({ frame: frame - cue("B5", "after"), fps, config: SPRING.gentle }),
+    [0, 1],
+    [0, 1],
+    { extrapolateLeft: "clamp", extrapolateRight: "clamp" },
+  );
   return (
     <World tone="light">
-      {/* headline first, photos second: the die-cut outlines cut into the type's baseline */}
       <Headline
         lines={["BERSIH", "LAGI."]}
         at={[cue("B5", "headline"), cue("B5", "headline") + 6]}
@@ -890,16 +982,23 @@ export const B5Result: React.FC = () => {
         y={280}
         width={880}
       />
-      <Sticker x={110} y={640} rotate={-4} size={46} at={cue("B5", "before") + 2}>
-        SEBELUM
-      </Sticker>
-      <Sticker x={600} y={640} rotate={3} size={46} at={cue("B5", "after") + 2}>
-        SESUDAH
-      </Sticker>
-      <ShoeShadow state="dirty" tone="light" place={before} at={cue("B5", "before")} />
-      <ShoePhoto state="dirty" tone="light" place={before} at={cue("B5", "before")} />
-      <ShoeShadow state="clean" tone="light" place={after} at={cue("B5", "after")} />
-      <ShoePhoto state="clean" tone="light" place={after} at={cue("B5", "after")} />
+      {/* the gutter between the two prints, like a perforation on a coupon sheet */}
+      <div
+        style={{
+          position: "absolute",
+          left: 540,
+          top: 776,
+          width: 0,
+          height: 428,
+          borderLeft: `5px dashed rgba(14,14,14,0.38)`,
+          opacity: interpolate(frame, [land + 4, land + 14], [0, 1], {
+            extrapolateLeft: "clamp",
+            extrapolateRight: "clamp",
+          }),
+        }}
+      />
+      <PrintCard x={26} y={730} rotate={-2.2} at={land} label="SEBELUM" state="dirty" />
+      <PrintCard x={550} y={730} rotate={2} at={land + 2} label="SESUDAH" state="clean" lift={lift} />
       {/* no "real photo" annotation on screen: the photo is the proof, not a caption.
           The client asked for no caption in this beat either. */}
     </World>
